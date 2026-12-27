@@ -423,7 +423,16 @@ function ElementSettings({ element, layout, onChange }) {
   const icons = [{ value: "", name: t("no_icon"), face: "Aa" }].concat(
     Object.entries(ICONS).map(([key, Icon]) => ({ value: key, name: t(`icon.${key}`), face: <Icon size={18} aria-hidden /> })),
   );
-  if (!options && type !== "button") return <p className="text-sm font-medium">{keyName(element, t)}</p>;
+  const description = (
+    <InputField label={t("description")} placeholder={t("description_hint")} maxLength={300} value={element.description ?? ""} onChange={(next) => onChange({ description: next })} />
+  );
+  if (!options && type !== "button")
+    return (
+      <>
+        <p className="text-sm font-medium">{keyName(element, t)}</p>
+        {description}
+      </>
+    );
   return (
     <>
       {options && <Values label={t("value")} options={options} value={value} disabled={L.taken(layout, type, element.id)} onPick={(v) => onChange({ value: v })} />}
@@ -433,6 +442,7 @@ function ElementSettings({ element, layout, onChange }) {
           <Values label={t("icon")} options={icons} value={element.icon} onPick={(icon) => onChange({ icon })} />
         </>
       )}
+      {description}
     </>
   );
 }

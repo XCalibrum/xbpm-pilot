@@ -3,7 +3,8 @@
 
 XBPM dokłada tożsamość, strażnika rozmowy przewodnika, limit i audyt. Tu są reguły pilota:
 
-- agent nie naciska przycisków (nie ma takiego narzędzia),
+- te narzędzia nie naciskają przycisków. Naciskanie daje osobny serwer MCP pilota (``mcp.py``), który właściciel
+  udostępnia w interfejsie, a agent nie udostępnia go sam,
 - nowa albo zmieniona akcja wymaga, żeby użytkownik sam miał dostęp do celu (jak w edytorze),
 - przebieg, który czytał dane spoza firmy, nie ustawia i nie zmienia przycisków z akcją. Potem naciska je człowiek,
   więc obca treść mogłaby ominąć barierę jego ręką.
@@ -48,6 +49,8 @@ class Pilots:
     owned: Callable[[Any, str], dict[str, Any]]
     checked: Callable[..., Any]
     named: Callable[[str], str]
+    #: udostępnienie agentom (``mcp.Sharing``): po zmianie i usunięciu pilota
+    sharing: Any
 
 
 def _bad(message: str) -> DomainError:
@@ -75,10 +78,15 @@ def keep_actions(raw: Any, before: dict[str, Any]) -> Any:
     """Element bez pola ``action`` zachowuje swoją akcję, ``null`` ją usuwa. Akcja odesłana tak, jak pokazał ją
     ``get`` (z ukrytymi sekretami), też zostaje bez zmian."""
     old = {e["id"]: e["action"] for e in elements(before) if e["action"]}
+    described = {
+        e["id"]: e["description"] for e in elements(before) if e.get("description")
+    }
     out = copy.deepcopy(raw)
     try:
         found = [e for r in out["rows"] for c in r["columns"] for e in c["elements"]]
         for element in found:
+            if "description" not in element and element.get("id") in described:
+                element["description"] = described[element["id"]]
             action = old.get(element.get("id"))
             if action and (
                 "action" not in element or element["action"] == redact(action)
@@ -154,7 +162,9 @@ def schema() -> dict[str, Any]:
             "Akcję może mieć każdy element. Zapiszesz tylko cel, który użytkownik sam może uruchomić (listę daje "
             "builder_pilot_targets).",
             "Nie wpisuj haseł, kluczy ani tokenów do argumentów i poleceń.",
-            "Przycisków nie naciskasz, robi to człowiek.",
+            "Tymi narzędziami przycisków nie naciskasz. Naciska człowiek albo agent, który ma serwer MCP pilota "
+            "udostępnionego przez właściciela.",
+            "Pole description elementu (do 300 znaków) mówi człowiekowi i agentowi, co robi przycisk. Uzupełniaj je.",
         ],
         "element_types": {k: list(v) if v else None for k, v in VALUES.items()},
         "icons": [i for i in ICONS if i],
@@ -258,9 +268,12 @@ def agent_tools(host: Any, pilots: Pilots) -> dict[str, Any]:
         _ensure_trusted(call.foreign, before, layout)
         return name, layout
 
-    def store_it(call: Any, pilot_id: str, name: str, layout: dict[str, Any]) -> Any:
+    async def store_it(
+        call: Any, pilot_id: str, name: str, layout: dict[str, Any]
+    ) -> Any:
         actor = call.actor
         store.save(pilot_id, name, layout, actor.user_id, actor.display_name)
+        await pilots.sharing.refresh(call.session, actor, pilot_id)
         return {
             "id": pilot_id,
             "name": name,
@@ -272,14 +285,15 @@ def agent_tools(host: Any, pilots: Pilots) -> dict[str, Any]:
         name, layout = await write(call, None, args)
         call.actor.require("remote.manage")
         pilot = store.create(call.actor.user_id, call.actor.display_name, name)
-        return store_it(call, pilot["id"], name, layout)
+        return await store_it(call, pilot["id"], name, layout)
 
     async def update(call: Any, args: dict[str, Any]) -> Any:
         pilot = pilots.owned(call.actor, _text(args, "id"))
-        return store_it(call, pilot["id"], *await write(call, pilot, args))
+        return await store_it(call, pilot["id"], *await write(call, pilot, args))
 
     async def delete(call: Any, args: dict[str, Any]) -> Any:
         pilot = pilots.owned(call.actor, _text(args, "id"))
+        await pilots.sharing.drop(call.session, call.actor, pilot)
         store.delete(pilot["id"])
         return {"deleted": True, "type": "pilot", "id": pilot["id"]}
 

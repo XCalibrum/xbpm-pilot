@@ -20,6 +20,8 @@ MAX_LABEL = 24
 MAX_ARGUMENTS = 8000
 MAX_INPUT = 4000
 MAX_PROMPT = 4000
+#: opis przycisku dla człowieka i agenta
+MAX_DESCRIPTION = 300
 ID = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 
 #: rodzaj elementu → dozwolone wartości (``None``: element bez wartości)
@@ -183,6 +185,9 @@ def _element(value: Any, seen: set[str], used: set[tuple[str, str]]) -> dict[str
             raise LayoutError("Własny przycisk potrzebuje napisu albo ikony.")
         out["label"] = label.strip()
         out["icon"] = icon
+    message = f"Opis przycisku może mieć najwyżej {MAX_DESCRIPTION} znaków."
+    if description := _text(element.get("description", ""), MAX_DESCRIPTION, message):
+        out["description"] = description
     return out
 
 

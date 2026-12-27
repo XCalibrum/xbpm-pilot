@@ -42,6 +42,14 @@ class Store:
         self.path = folder / "pilots.db"
         with self._db() as db:
             db.execute(SCHEMA)
+            have = {r["name"] for r in db.execute("PRAGMA table_info(pilots)")}
+            # udostępnienie agentom: ``agents`` to zgoda właściciela, ``mcp_server_id`` to serwer w zakładce MCP
+            if "agents" not in have:
+                db.execute(
+                    "ALTER TABLE pilots ADD COLUMN agents INTEGER NOT NULL DEFAULT 0"
+                )
+            if "mcp_server_id" not in have:
+                db.execute("ALTER TABLE pilots ADD COLUMN mcp_server_id TEXT")
             # identyfikatory sprzed zdań w adresach (bez myślników) dostają format reszty XBPM
             for row in db.execute(
                 "SELECT id FROM pilots WHERE length(id) = 32"
@@ -121,6 +129,13 @@ class Store:
                     user_name,
                     pilot_id,
                 ),
+            )
+
+    def set_agents(self, pilot_id: str, agents: bool, server_id: str | None) -> None:
+        with self._db() as db:
+            db.execute(
+                "UPDATE pilots SET agents = ?, mcp_server_id = ? WHERE id = ?",
+                (int(agents), server_id, pilot_id),
             )
 
     def set_visibility(self, pilot_id: str, visibility: str) -> None:

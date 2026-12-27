@@ -17,6 +17,7 @@ from pilot_addon.actions import DENIED, Actions
 from pilot_addon.agent import Pilots, agent_tools
 from pilot_addon.client import client_router
 from pilot_addon.layout import LayoutError, count_elements, elements, validate
+from pilot_addon.mcp import Sharing, mcp_servers
 from pilot_addon.store import Store
 
 MAX_NAME = 80
@@ -170,6 +171,7 @@ def create_router(host: Any) -> APIRouter:
         store.save(
             pilot_id, _name(body.name), layout, actor.user_id, actor.display_name
         )
+        await sharing.refresh(s, actor, pilot_id)
         return await opened(s, actor, found(actor, pilot_id))
 
     @router.post("/pilots/{pilot_id}/press")
@@ -251,9 +253,36 @@ def create_router(host: Any) -> APIRouter:
         return {"items": rows[start : start + _limit(limit)], "total": len(rows)}
 
     @router.delete("/pilots/{pilot_id}", status_code=204)
-    async def remove(pilot_id: str, actor: Any = Depends(author)) -> None:
-        owned(actor, pilot_id)
+    async def remove(
+        pilot_id: str, actor: Any = Depends(author), s: Any = session
+    ) -> None:
+        pilot = owned(actor, pilot_id)
+        await sharing.drop(s, actor, pilot)
         store.delete(pilot_id)
+
+    # -------------------------------------------------------- udostępnienie agentom (serwer MCP)
+
+    sharing = Sharing(host, store)
+
+    @router.get("/pilots/{pilot_id}/agents")
+    async def agents_state(
+        pilot_id: str, actor: Any = Depends(author), s: Any = session
+    ) -> dict[str, Any]:
+        return await sharing.state(s, actor, owned(actor, pilot_id))
+
+    @router.post("/pilots/{pilot_id}/agents")
+    async def agents_on(
+        pilot_id: str, actor: Any = Depends(author), s: Any = session
+    ) -> dict[str, Any]:
+        await sharing.publish(s, actor, owned(actor, pilot_id))
+        return await sharing.state(s, actor, owned(actor, pilot_id))
+
+    @router.delete("/pilots/{pilot_id}/agents")
+    async def agents_off(
+        pilot_id: str, actor: Any = Depends(author), s: Any = session
+    ) -> dict[str, Any]:
+        await sharing.drop(s, actor, owned(actor, pilot_id))
+        return await sharing.state(s, actor, owned(actor, pilot_id))
 
     # -------------------------------------------------------- udostępnianie (okno platformy)
 
@@ -316,6 +345,13 @@ def create_router(host: Any) -> APIRouter:
             host, store, visible, found, press_stored
         )
 
-    pilots = Pilots(store, public, opened, visible, found, owned, checked, _name)
+    if hasattr(host, "save_agent_server"):  # XBPM z serwerami MCP dodatków
+        router.mcp_servers = mcp_servers(  # type: ignore[attr-defined]
+            host, store, visible, press_stored
+        )
+
+    pilots = Pilots(
+        store, public, opened, visible, found, owned, checked, _name, sharing
+    )
     router.agent_tools = agent_tools(host, pilots)  # type: ignore[attr-defined]
     return router

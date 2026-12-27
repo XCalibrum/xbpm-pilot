@@ -5,7 +5,7 @@ je innym.
 
 English: [README.md](README.md).
 
-**Wymaga XBPM 0.5.7 albo nowszego.**
+**Wymaga XBPM 0.5.7 albo nowszego. Udostępnianie agentom wymaga XBPM z serwerami MCP dodatków.**
 
 ## Instalacja
 
@@ -37,6 +37,23 @@ W edytorze kliknij element na pilocie. Jego ustawienia otwierają się na osobne
   i narzędziami jako osoba, która nacisnęła, a widok pilota pokazuje, co agent robi.
 
 Nie wpisuj w argumentach ani poleceniu haseł, kluczy i tokenów. Zapisują się w pilocie.
+
+## Udostępnienie agentom
+
+Każdy element może mieć **opis** (w ustawieniach elementu). Widać go jako podpowiedź, czyta go też agent.
+
+Na stronie pilota, w sekcji **Agenci AI**, właściciel albo administrator z prawem do serwerów MCP klika **Udostępnij
+agentom**. W zakładce MCP pojawia się serwer **Pilot: nazwa**. Dodajesz go do skilla, a skill do agenta. Narzędzia serwera:
+
+- po jednym na każdy przycisk z akcją, bez argumentów (wszystko, co uruchamia, jest zapisane w pilocie),
+- `buttons`: co jest na pilocie i co robi każdy przycisk,
+- `status`: stan i wynik procesu albo agenta uruchomionego przyciskiem.
+
+Agent naciska **z prawami osoby, która go uruchomiła** (proces bez człowieka działa w imieniu właściciela przebiegu).
+Widzi tylko przyciski, które ta osoba może nacisnąć. Przycisk zmieniony w trakcie przebiegu nie zadziała do następnego
+przebiegu. XBPM ogranicza długość łańcucha i liczbę naciśnięć, a w trybie blokady nie pozwala naciskać przebiegowi,
+który czytał dane spoza firmy. **Cofnij udostępnienie** usuwa serwer i odpina go od skilli. Opisy przycisków trafiają
+do agentów innych osób, którym udostępniasz pilota i serwer.
 
 ## Uruchamianie
 
@@ -78,7 +95,7 @@ pilotami: listują, czytają, tworzą, zmieniają i usuwają je narzędziami `bu
 uruchomiła agenta:
 
 - agent widzi i zmienia tylko to, co ta osoba, a akcję ustawi tylko wtedy, gdy ona sama może ją uruchomić,
-- agent nie naciska przycisków,
+- tymi narzędziami nie naciska przycisków (do naciskania służy udostępniony serwer MCP pilota),
 - przebieg, który czytał dane spoza firmy (e-mail, sieć, usługi zewnętrzne), nie ustawia i nie zmienia przycisków z
   akcją, bo potem nacisnąłby je człowiek,
 - w rozmowie przewodnika agent zmienia i usuwa tylko piloty utworzone w tej rozmowie,

@@ -711,3 +711,241 @@ async def test_app_client(
     assert (
         await client.get(f"{api}/activity/agent/{run_id}", headers=head)
     ).status_code == 404
+
+
+async def granted(
+    client: Any, container: Any, user_id: str, skill: str, author: str = ""
+) -> tuple[str, dict[str, str]]:
+    """Agent ze skillem i przebieg tej osoby: nagłówki z jego przepustką, bez uruchamiania CLI."""
+    async with container.db.sessionmaker() as s:
+        user = await s.get(identity.User, author or user_id)
+        principal = await identity.principal_for(s, user)
+        made = await agents.create_agent(
+            s,
+            principal,
+            agents.AgentSpec(name=f"A{uuid4().hex[:8]}", skills=[skill]),
+        )
+        run = runtime.AgentRun(
+            agent_id=made.id,
+            agent_version=made.version,
+            owner_id=user_id,
+            prompt="p",
+            session_id=str(uuid4()),
+            workdir=str(uuid4()),
+            taint="internal",
+        )
+        s.add(run)
+        await s.commit()
+        spec, _, _ = await container.runs._prepare(s, run)
+        await s.commit()
+    config = json.loads(spec.mcp_config_file.read_text(encoding="utf-8"))
+    return run.id, config["mcpServers"]["abpm"]["headers"]
+
+
+async def rpc(client: Any, head: dict[str, str], method: str, **params: Any) -> Any:
+    body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
+    return (await client.post("/api/mcp", json=body, headers=head)).json()
+
+
+async def tools_of(client: Any, head: dict[str, str]) -> dict[str, dict[str, Any]]:
+    listed = (await rpc(client, head, "tools/list"))["result"]["tools"]
+    return {
+        t["name"].split("__", 1)[1]: t for t in listed if t["name"].startswith("pilot_")
+    }
+
+
+async def press(
+    client: Any, head: dict[str, str], name: str, **arguments: Any
+) -> tuple[bool, Any]:
+    listed = (await rpc(client, head, "tools/list"))["result"]["tools"]
+    full = next((t["name"] for t in listed if t["name"].endswith(f"__{name}")), name)
+    reply = await rpc(client, head, "tools/call", name=full, arguments=arguments)
+    if "error" in reply:
+        return False, reply["error"]["message"]
+    result = reply["result"]
+    text = result["content"][0]["text"]
+    return (False, text) if result["isError"] else (True, json.loads(text))
+
+
+def named(tools: dict[str, Any], start: str) -> str:
+    return next(n for n in tools if n.startswith(start))
+
+
+async def test_agent_presses_a_shared_remote(
+    client: Any, container: Any, settings: Any, tmp_path: Path
+) -> None:
+    settings.data_dir = str(tmp_path / "var")
+    container.runs.runtime = ClaudeCliRuntime([sys.executable, str(FAKE_CLI)])
+    who = await people(client, container)
+    szef, ola, olek, _ula = (who[n]["headers"] for n in ACCOUNTS)
+    assert (
+        await client.post(
+            "/api/addons/upload", content=PACKAGE.read_bytes(), headers=szef
+        )
+    ).status_code == 200
+    process, server = await resources(client, szef)
+    made = await client.post("/api/agents", json={"name": "Gaszący"}, headers=szef)
+    helper = made.json()["id"]
+    base = "/api/x/pilot/pilots"
+    pid = (await client.post(base, json={"name": "Dom"}, headers=szef)).json()["id"]
+    one, share = f"{base}/{pid}", f"{base}/{pid}/agents"
+    buttons = layout(
+        button(
+            "p",
+            "button",
+            label="Raport",
+            icon="play",
+            description="Liczy raport dnia",
+            action={
+                "type": "process",
+                "process_id": process,
+                "values": {"liczba": 21},
+                "input": "",
+            },
+        ),
+        button(
+            "f",
+            "arrow",
+            value="up",
+            action={
+                "type": "mcp",
+                "server_id": server,
+                "tool": "light",
+                "arguments": {"room": "salon"},
+            },
+        ),
+        button(
+            "s",
+            "letter",
+            value="K",
+            action={"type": "agent", "agent_id": helper, "prompt": "Zgaś w kuchni"},
+        ),
+        button("n", "esc"),
+    )
+    saved = await client.put(one, json={"name": "Dom", "layout": buttons}, headers=szef)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["layout"] == buttons
+    long = layout(button("n", "esc", description="x" * 301))
+    assert (
+        await client.put(one, json={"name": "Dom", "layout": long}, headers=szef)
+    ).status_code == 422
+
+    # udostępnienie: tylko właściciel i administrator, na życzenie
+    assert (await client.post(share, headers=olek)).status_code == 403
+    state = (await client.get(share, headers=szef)).json()
+    assert state["supported"] and not state["shared"]
+    state = (await client.post(share, headers=szef)).json()
+    assert state["shared"] and state["name"] == "Pilot: Dom", state
+    mcp_id = state["server_id"]
+    listed = (await client.get("/api/mcp/servers", headers=szef)).json()["items"]
+    row = next(x for x in listed if x["id"] == mcp_id)
+    names = [t["name"] for t in row["tools"]]
+    assert row["transport"] == "addon" and {"buttons", "status"} <= set(names)
+    assert len(names) == 5 and any(n.startswith("strzalka_gora_") for n in names)
+    assert any(t["description"].startswith("Liczy raport dnia.") for t in row["tools"])
+    skill = await client.post(
+        "/api/skills", json={"name": "Dom", "mcp_servers": [mcp_id]}, headers=szef
+    )
+    assert skill.status_code == 201, skill.text
+    skill_id = skill.json()["id"]
+    used = (await client.get(share, headers=szef)).json()
+    assert [k["id"] for k in used["skills"]] == [skill_id]
+
+    # zmiana pilota widać w zakładce MCP bez wykrywania
+    renamed = copy.deepcopy(buttons)
+    renamed["rows"][0]["columns"][0]["elements"][0]["label"] = "Bilans"
+    await client.put(one, json={"name": "Salon", "layout": renamed}, headers=szef)
+    listed = (await client.get("/api/mcp/servers", headers=szef)).json()["items"]
+    row = next(x for x in listed if x["id"] == mcp_id)
+    assert row["name"] == "Pilot: Salon"
+    assert any(t["name"].startswith("bilans_") for t in row["tools"])
+
+    boss = (await client.get("/api/me", headers=szef)).json()["id"]
+    run_id, head = await granted(client, container, boss, skill_id)
+    tools = await tools_of(client, head)
+    assert set(tools) == {t["name"] for t in row["tools"]}
+    raport, arrow, letter = (
+        named(tools, x) for x in ("bilans_", "strzalka_gora_", "litera_k_")
+    )
+    assert "Podwajanie" in tools[raport]["description"]
+    assert tools[raport]["inputSchema"]["properties"] == {}
+    ok, seen = await press(client, head, "buttons")
+    assert ok and [b["button"] for b in seen["buttons"]] == [
+        "Bilans",
+        "Strzałka w górę",
+        "Litera K",
+        "Esc",
+    ]
+    assert seen["buttons"][0]["tool"] == raport and "tool" not in seen["buttons"][3]
+
+    # proces: z zapisanymi wartościami, argumenty agenta niczego nie zmieniają
+    ok, refused = await press(client, head, raport, liczba=5)
+    assert not ok, refused
+    ok, done = await press(client, head, raport)
+    assert ok, done
+    ok, followed = await press(
+        client, head, "status", kind="process", run_id=done["run_id"]
+    )
+    assert ok and followed["id"] == done["run_id"], followed
+    ok, done = await press(client, head, arrow)
+    assert ok and '"room": "salon"' in done["result"], done
+    async with (
+        container.db.sessionmaker() as s
+    ):  # wynik zewnętrznego serwera to obce dane
+        assert (await s.get(runtime.AgentRun, run_id)).taint == "foreign"
+    ok, done = await press(client, head, letter)
+    assert ok, done
+    child_id = done["agent_run_id"]
+    await container.runs.wait(child_id)
+    async with container.db.sessionmaker() as s:
+        child = await s.get(runtime.AgentRun, child_id)
+        assert child.depth == 1 and child.owner_id == boss
+
+    # ktoś bez dostępu do celów nie dostaje narzędzi przycisków, a po udostępnieniu tylko swoje
+    _other, poor = await granted(client, container, who["olek"]["id"], skill_id, boss)
+    assert await tools_of(client, poor) == {}
+    await client.put(
+        f"/api/sharing/x.pilot.pilot/{pid}/users",
+        json={"user_ids": [who["olek"]["id"]]},
+        headers=szef,
+    )
+    _other, poor = await granted(client, container, who["olek"]["id"], skill_id, boss)
+    assert set(await tools_of(client, poor)) == {"buttons", "status"}
+    ok, _ = await press(
+        client, poor, "status", kind="process", run_id=done["agent_run_id"]
+    )
+    assert not ok
+
+    # cofnięcie: narzędzia znikają od razu, serwer jest odpięty i usunięty
+    state = (await client.delete(share, headers=szef)).json()
+    assert not state["shared"] and state["server_id"] is None
+    assert await tools_of(client, head) == {}
+    listed = (await client.get("/api/mcp/servers", headers=szef)).json()["items"]
+    assert [x for x in listed if x["id"] == mcp_id] == []
+    after = (await client.get(f"/api/skills/{skill_id}", headers=szef)).json()
+    assert mcp_id not in after["mcp_servers"]
+
+    # usunięcie pilota usuwa też serwer
+    again = (await client.post(share, headers=szef)).json()["server_id"]
+    assert (await client.delete(one, headers=szef)).status_code == 204
+    listed = (await client.get("/api/mcp/servers", headers=szef)).json()["items"]
+    assert [x for x in listed if x["id"] == again] == []
+
+
+async def test_removing_the_addon_removes_remote_servers(
+    client: Any, container: Any, settings: Any, tmp_path: Path
+) -> None:
+    settings.data_dir = str(tmp_path / "var")
+    who = await people(client, container)
+    szef = who["szef"]["headers"]
+    package = PACKAGE.read_bytes()
+    await client.post("/api/addons/upload", content=package, headers=szef)
+    base = "/api/x/pilot/pilots"
+    pid = (await client.post(base, json={"name": "Dom"}, headers=szef)).json()["id"]
+    state = (await client.post(f"{base}/{pid}/agents", headers=szef)).json()
+    assert (await client.delete("/api/addons/pilot", headers=szef)).status_code == 204
+    listed = (await client.get("/api/mcp/servers", headers=szef)).json()["items"]
+    assert [x for x in listed if x["id"] == state["server_id"]] == []
+    await client.post("/api/addons/upload", content=package, headers=szef)
+    state = (await client.get(f"{base}/{pid}/agents", headers=szef)).json()
+    assert not state["shared"]

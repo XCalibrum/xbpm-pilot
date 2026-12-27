@@ -7,6 +7,7 @@ import { api, ApiError, humanMessage, panels, ui, useLocale } from "@xbpm/sdk";
 import { Pencil } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
+import { AgentsCard } from "./agents";
 import { KeyFace, keyName } from "./keys";
 import { elementsOf } from "./layout";
 import { HOME } from "./list";
@@ -52,6 +53,7 @@ export function RunPage() {
       {error && <Alert>{error}</Alert>}
       {!pilot && !error && <ProgressIndicator active />}
       {pilot && <Stage key={pilot.id} pilot={pilot} reload={load} />}
+      {pilot?.editable && <AgentsCard key={`agents-${pilot.id}`} pilotId={pilot.id} />}
     </Page>
   );
 }
@@ -109,7 +111,8 @@ function Stage({ pilot, reload }) {
                   const info = pilot.actions[element.id];
                   const active = !!info?.available;
                   const name = keyName(element, t);
-                  const label = active ? `${name}: ${info.target}` : info ? `${name}: ${t(`reason.${info.reason}`)}` : name;
+                  const what = active ? `${name}: ${info.target}` : info ? `${name}: ${t(`reason.${info.reason}`)}` : name;
+                  const label = element.description ? `${what}. ${element.description}` : what;
                   return (
                     <button
                       key={element.id}
@@ -200,6 +203,7 @@ function Legend({ pilot }) {
                 <div className="min-w-0 flex-1 text-sm">
                   <span className="sr-only">{keyName(element, t)}: </span>
                   {info.target && <p className="break-words font-medium">{info.target}</p>}
+                  {element.description && <p className="break-words">{element.description}</p>}
                   <p className="text-xs text-muted">{t(`action.${info.kind}`)}</p>
                   {!info.available && <p className="text-xs text-danger">{t(`reason.${info.reason}`)}</p>}
                   <Details kind={info.kind} details={info.details} />

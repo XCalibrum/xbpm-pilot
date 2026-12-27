@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+- Every element can have a description (element settings). Shown as a hint and in the list of what the buttons do.
+- A remote can be shared with AI agents ("Share with agents" on the remote, needs the right to manage MCP servers). It
+  becomes an MCP server for skills. Each button with an action is a tool without arguments, plus `buttons` (what is on
+  the remote) and `status` (the state and result of a started process or agent). Needs an XBPM with MCP servers of
+  add-ons. Changes of the remote show up in the next agent run.
+- An agent presses with the rights of the person who started it. It can press nothing that person could not press.
+
 ## 0.2.0
 - Remotes in XBPM Desktop and in the browser app: pick a remote, press buttons and follow what happens. Needs an XBPM
   with client routes for add-ons. With an older XBPM the add-on works as before, only in the browser.

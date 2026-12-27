@@ -5,7 +5,7 @@ dragging and share them with other people.
 
 Polski opis: [README.pl.md](README.pl.md).
 
-**Requires XBPM 0.5.7 or newer.**
+**Requires XBPM 0.5.7 or newer. Sharing with agents needs an XBPM with MCP servers of add-ons.**
 
 ## Install
 
@@ -36,6 +36,21 @@ In the editor click an element on the remote. Its settings open on their own pag
   skills and tools, as the person who pressed, and the run view shows what the agent does.
 
 Do not type passwords, keys or tokens into arguments or instructions. They are saved in the remote.
+
+## Share with agents
+
+Every element can have a **description** (element settings). It is shown as a hint and agents read it.
+
+On the remote's page, in the **AI agents** section, the owner or an administrator with the right to manage MCP servers
+clicks **Share with agents**. A server **Pilot: name** appears on the MCP tab. Add it to a skill and the skill to an
+agent. Tools of the server: one per button with an action (no arguments, everything it runs is saved in the remote),
+`buttons` (what is on the remote) and `status` (state and result of a process or agent started by a button).
+
+An agent presses **with the rights of the person who started it** (an unattended process acts as the owner of the
+run). It sees only the buttons that person can press. A button changed during a run does not work until the next run.
+XBPM limits the chain length and the number of presses, and in blocking mode a run that has read data from outside
+the company cannot press. **Stop sharing** removes the server and detaches it from skills. Button descriptions reach
+the agents of the people you share the remote and the server with.
 
 ## Run a remote
 
@@ -76,7 +91,7 @@ remotes: list, read, create, change and delete them, with tools named `builder_p
 runs the agent:
 
 - an agent sees and changes only what that person can, and can set an action only when the person can run it,
-- an agent cannot press a button,
+- these tools do not press buttons (pressing is done by the shared MCP server of the remote),
 - a run that has read data from outside the company (e-mail, web, outside services) cannot set or change buttons that
   have an action, because a person would press them later,
 - in a guide conversation the agent changes and deletes only remotes created in that conversation,

@@ -401,7 +401,10 @@ function ElementSettings({ element, layout, onChange, onDelete }) {
   const { type, value } = element;
   const card = useRef(null);
   // karta leży pod pilotem: po zaznaczeniu pokazujemy, że się pojawiła
-  useEffect(() => card.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }), [element.id]);
+  // w klamrach: nowe przeglądarki zwracają stąd obietnicę, a React wziąłby ją za funkcję sprzątającą
+  useEffect(() => {
+    card.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }, [element.id]);
   const options = L.VALUES[type]?.map((v) => {
     if (type === "arrow") {
       const Icon = ARROWS[v];

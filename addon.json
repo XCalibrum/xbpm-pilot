@@ -1,0 +1,12 @@
+{
+  "id": "pilot",
+  "name": "XBPM Pilot",
+  "version": "0.1.0",
+  "api_version": 1,
+  "module": "pilot_addon",
+  "description": {
+    "pl": "Własne piloty z przycisków: układasz wiersze i kolumny przeciąganiem i udostępniasz pilota innym.",
+    "en": "Your own remotes made of buttons: arrange rows and columns by dragging and share a remote with others."
+  },
+  "menu": { "label": "Pilot", "after": "/tasks", "nested": false, "icon": "remote" }
+}

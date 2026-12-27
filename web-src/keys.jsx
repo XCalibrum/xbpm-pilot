@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: Apache-2.0
+/** Wygląd i nazwy przycisków pilota. */
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowRightToLine,
+  ArrowUp,
+  Bell,
+  Camera,
+  Check,
+  CornerDownLeft,
+  Download,
+  Heart,
+  Home,
+  Lightbulb,
+  Lock,
+  Mail,
+  Mic,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  Power,
+  Printer,
+  RefreshCw,
+  Search,
+  Space,
+  Square,
+  Star,
+  Undo2,
+  Upload,
+  Volume2,
+  X,
+} from "lucide-react";
+
+export const ICONS = {
+  play: Play,
+  pause: Pause,
+  stop: Square,
+  power: Power,
+  home: Home,
+  back: Undo2,
+  refresh: RefreshCw,
+  search: Search,
+  mail: Mail,
+  bell: Bell,
+  star: Star,
+  heart: Heart,
+  check: Check,
+  close: X,
+  plus: Plus,
+  minus: Minus,
+  upload: Upload,
+  download: Download,
+  printer: Printer,
+  light: Lightbulb,
+  lock: Lock,
+  volume: Volume2,
+  mic: Mic,
+  camera: Camera,
+};
+
+export const ARROWS = { up: ArrowUp, down: ArrowDown, left: ArrowLeft, right: ArrowRight };
+
+/** Nazwa przycisku dla czytnika ekranu i nagłówka ustawień. */
+export function keyName(element, t) {
+  const { type, value } = element;
+  if (type === "arrow") return t(`arrow.${value}`);
+  if (type === "letter" || type === "digit") return t(`key.${type}`, { value });
+  if (type === "fn") return `F${value}`;
+  if (type === "button") return element.label || (element.icon ? t(`icon.${element.icon}`) : t("kind.button"));
+  return t(`kind.${type}`);
+}
+
+export function KeyFace({ element }) {
+  const { type, value } = element;
+  if (type === "arrow") {
+    const Icon = ARROWS[value];
+    return <Icon size={22} aria-hidden />;
+  }
+  if (type === "letter" || type === "digit") return <span className="xp-big">{value}</span>;
+  if (type === "fn") return <span>F{value}</span>;
+  if (type === "button") {
+    const Icon = ICONS[element.icon];
+    return (
+      <>
+        {Icon && <Icon size={18} aria-hidden />}
+        {element.label && <span className="xp-cap">{element.label}</span>}
+      </>
+    );
+  }
+  const Icon = { space: Space, tab: ArrowRightToLine, enter: CornerDownLeft }[type];
+  return (
+    <>
+      {Icon && <Icon size={16} aria-hidden />}
+      <span className="xp-cap">{{ space: "Space", tab: "Tab", enter: "Enter", esc: "Esc" }[type]}</span>
+    </>
+  );
+}

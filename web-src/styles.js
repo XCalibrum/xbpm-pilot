@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * Style dodatku. XBPM buduje Tailwind tylko z własnych źródeł, więc własne klasy (`xp-`) dodatek niesie sam.
+ * Kolory to tokeny platformy, dlatego pilot ma motyw jasny i ciemny bez osobnych reguł.
+ */
+const CSS = `
+.xp-remote{position:relative;display:flex;flex-direction:column;gap:.75rem;width:100%;max-width:30rem;margin-inline:auto;
+  padding:.9rem .7rem 1.6rem;border:1px solid rgb(var(--border));border-radius:2rem;
+  background:linear-gradient(175deg,rgb(var(--raised)),rgb(var(--bg)) 60%,rgb(var(--raised)));
+  box-shadow:0 16px 34px rgb(0 0 0/.18),inset 0 1px 0 rgb(255 255 255/.14)}
+.xp-led{width:2.5rem;height:.35rem;margin:0 auto .15rem;border-radius:99px;background:rgb(var(--accent)/.6);
+  box-shadow:0 0 8px rgb(var(--accent)/.55)}
+.xp-row{display:flex;flex-direction:column;gap:.2rem;min-width:0}
+.xp-columns{display:flex;gap:.35rem;align-items:stretch;min-width:0}
+.xp-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:.55rem}
+.xp-editing .xp-row{padding:.2rem;border:1px solid rgb(var(--border));border-radius:1.1rem}
+.xp-editing .xp-col{justify-content:flex-start;gap:.5rem;min-height:5rem;padding:.15rem .1rem .35rem;border:1px dashed rgb(var(--field)/.55);
+  border-radius:.9rem}
+.xp-editing .xp-col.xp-active{border:2px solid rgb(var(--accent));background:rgb(var(--accent)/.07)}
+.xp-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.1rem}
+.xp-tool{display:grid;place-items:center;width:1.5rem;height:1.5rem;flex:none;border-radius:.4rem;color:rgb(var(--muted))}
+.xp-tool:hover:not(:disabled){background:rgb(var(--raised));color:rgb(var(--text))}
+.xp-tool:disabled{opacity:.35}
+.xp-key{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;width:100%;min-width:0;
+  min-height:3.1rem;padding:.2rem .1rem;overflow:hidden;line-height:1.15;font-size:.95rem;font-weight:600;
+  color:rgb(var(--text));background:linear-gradient(180deg,rgb(var(--surface)),rgb(var(--raised)));
+  border:1px solid rgb(var(--border));border-radius:.95rem;box-shadow:0 3px 0 rgb(var(--border)),0 5px 9px rgb(0 0 0/.14)}
+.xp-key:disabled{cursor:default;color:rgb(var(--muted))}
+.xp-key[data-kind=arrow]{border-radius:999px}
+.xp-key[data-kind=esc]:not(:disabled){color:rgb(var(--danger))}
+.xp-key[data-kind=enter]:not(:disabled){color:rgb(var(--success))}
+.xp-key.xp-selected{border-color:rgb(var(--accent));box-shadow:0 0 0 2px rgb(var(--accent)),0 5px 9px rgb(0 0 0/.14)}
+.xp-big{font-size:1.25rem}
+.xp-cap{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.7rem;font-weight:500}
+.xp-drag{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.xp-newrow{padding:.7rem .5rem;text-align:center;font-size:.75rem;color:rgb(var(--muted));border:1px dashed rgb(var(--field)/.55);
+  border-radius:.9rem}
+.xp-newrow.xp-over{border-color:rgb(var(--accent));background:rgb(var(--accent)/.12);color:rgb(var(--text))}
+.xp-mark{position:absolute;z-index:5;border-radius:99px;background:rgb(var(--accent));pointer-events:none}
+.xp-ghost{position:fixed;z-index:2000;transform:translate(-50%,-120%);padding:.35rem .7rem;pointer-events:none;
+  white-space:nowrap;font-size:.8rem;font-weight:600;color:rgb(var(--text));background:rgb(var(--surface));
+  border:1px solid rgb(var(--accent));border-radius:.6rem;box-shadow:0 8px 20px rgb(0 0 0/.25)}
+.xp-wrap{display:flex;flex-wrap:wrap;gap:.45rem}
+.xp-chip{display:inline-flex;align-items:center;gap:.4rem;min-height:2.25rem;padding:.3rem .7rem;font-size:.85rem;
+  color:rgb(var(--text));background:rgb(var(--raised));border:1px solid rgb(var(--border));border-radius:.6rem}
+.xp-chip:hover:not(:disabled){border-color:rgb(var(--accent)/.7)}
+.xp-chip:disabled{opacity:.4;cursor:not-allowed}
+.xp-value{display:grid;place-items:center;min-width:2.5rem;height:2.5rem;padding:0 .4rem;font-size:.9rem;font-weight:600;
+  color:rgb(var(--text));background:rgb(var(--raised));border:1px solid rgb(var(--border));border-radius:.6rem}
+.xp-value[aria-checked=true]{border-color:rgb(var(--accent));background:rgb(var(--accent)/.2)}
+.xp-value:disabled{opacity:.3;cursor:not-allowed;text-decoration:line-through}
+`;
+
+export function ensureStyles() {
+  if (typeof document === "undefined" || document.getElementById("xbpm-pilot-styles")) return;
+  const style = document.createElement("style");
+  style.id = "xbpm-pilot-styles";
+  style.textContent = CSS;
+  document.head.appendChild(style);
+}

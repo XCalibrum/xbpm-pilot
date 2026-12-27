@@ -1,0 +1,16 @@
+{
+  "name": "xbpm-pilot",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "pack": "npm run build && python scripts/pack.py",
+    "test": "node --test tests/layout.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10",
+    "lucide-react": "0.460.0"
+  }
+}

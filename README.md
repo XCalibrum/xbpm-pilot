@@ -9,7 +9,8 @@ Polski opis: [README.pl.md](README.pl.md).
 
 ## Install
 
-In XBPM open **Settings → Add-ons** and use **Install from a ZIP file** with `xbpm-pilot.zip`. Only a server
+In XBPM open **Settings → Add-ons** and click **Install Pilot**. A server without access to GitHub: download
+`xbpm-pilot.zip` from [Releases](https://github.com/XCalibrum/xbpm-pilot/releases) and use **Install from a ZIP file**. Only a server
 administrator can install an add-on. **Pilot** appears in the System group of the menu, for every signed-in user.
 
 ## Use

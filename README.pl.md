@@ -9,7 +9,8 @@ English: [README.md](README.md).
 
 ## Instalacja
 
-W XBPM otwórz **Ustawienia → Dodatki** i wybierz **Zainstaluj z pliku ZIP** z plikiem `xbpm-pilot.zip`. Dodatek
+W XBPM otwórz **Ustawienia → Dodatki** i kliknij **Zainstaluj Pilot**. Serwer bez dostępu do GitHuba: pobierz
+`xbpm-pilot.zip` z [wydań](https://github.com/XCalibrum/xbpm-pilot/releases) i wybierz **Zainstaluj z pliku ZIP**. Dodatek
 instaluje tylko administrator serwera. **Pilot** pojawia się w grupie System w menu, dla każdego zalogowanego.
 
 ## Użycie

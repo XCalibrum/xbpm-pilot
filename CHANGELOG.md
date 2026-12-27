@@ -12,4 +12,7 @@
 - A button runs with the rights of the person who presses it. The action is always taken from the saved remote.
 - Themes of a remote and effects of pressing, working, result and error.
 - Add-on settings: the model for instructions.
+- Tools for XBPM agents (list, read, schema, targets, create, save, delete) that work with the rights of the user of
+  the run. An agent cannot press buttons, and a run that has read data from outside the company cannot set or change
+  buttons with actions.
 - Requires XBPM 0.5.6 or newer.

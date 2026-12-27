@@ -7,19 +7,34 @@ Uruchomienie z katalogu ``backend`` XBPM, po ``npm run pack`` tutaj:
 
 from __future__ import annotations
 
+import copy
+import json
 import sys
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import pytest
+from sqlalchemy import select
 
 pytest.importorskip("modules.addons", reason="test działa tylko w środowisku XBPM")
 
-from modules import identity
+from modules import agents, audit, chat, identity, mcp_gateway, runtime
 from modules.identity import sessions
 
 PACKAGE = Path(__file__).resolve().parents[1] / "dist" / "xbpm-pilot.zip"
 FAKE_MCP = Path(__file__).with_name("fake_mcp.py")
+SCOPES = (
+    "services",
+    "mcp",
+    "skills",
+    "knowledge",
+    "agents",
+    "processes",
+    "triggers",
+    "objects",
+    "pages",
+)
 PASSWORD = "Atrapa-Testowa#3x9-test"  # noqa: S105
 ACCOUNTS = {
     "szef": ["administrator"],
@@ -334,3 +349,160 @@ async def test_press_runs_the_saved_action(
         assert (await press(element, ula)).status_code == 403
     assert (await press("f", ula)).json()["error"]["code"] == "pilot.unavailable"
     assert (await client.get(one, headers=olek)).json()["actions"]["f"]["available"] is True
+
+
+async def agent(
+    client: Any, container: Any, user_id: str, taint: str = "own_data"
+) -> dict[str, str]:
+    """Przebieg agenta w rozmowie przewodnika, uruchomiony przez tę osobę: nagłówki z przepustką."""
+    spec = agents.ResolvedAgentSpec(name="Przewodnik", builder=sorted(SCOPES))
+    builtins = [n for provide in container.runs.builtin_providers for n in provide(spec)]
+    async with container.db.sessionmaker() as s:
+        principal = await identity.principal_for(s, await s.get(identity.User, user_id))
+        made = await agents.create_agent(
+            s, principal, spec.model_copy(update={"name": f"A{uuid4().hex[:8]}", "builder": []})
+        )
+        conv = chat.Conversation(agent_id=made.id, title="R", owner_id=user_id)
+        s.add(conv)
+        await s.flush()
+        run = runtime.AgentRun(
+            agent_id=made.id,
+            agent_version=made.version,
+            conversation_id=conv.id,
+            owner_id=user_id,
+            prompt="x",
+            workdir="w",
+            session_id=conv.id,
+            taint=taint,
+        )
+        s.add(run)
+        await s.flush()
+        token = await mcp_gateway.issue(
+            s, tools=[], builtins=builtins, run_id=run.id, agent_id=made.id, user_id=user_id
+        )
+        await s.commit()
+    return {"Authorization": f"Bearer {token}"}
+
+
+async def use(client: Any, head: dict[str, str], tool: str, **arguments: Any) -> Any:
+    """Wynik narzędzia (obiekt) albo tekst odmowy."""
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": f"builder_pilot_{tool}", "arguments": arguments},
+    }
+    reply = (await client.post("/api/mcp", json=body, headers=head)).json()
+    result = reply.get("result")
+    if result is None:
+        return reply["error"]["message"]
+    text = result["content"][0]["text"]
+    return text if result["isError"] else json.loads(text)
+
+
+async def test_agent_manages_pilots(
+    client: Any, container: Any, settings: Any, tmp_path: Path
+) -> None:
+    settings.data_dir = str(tmp_path / "var")
+    who = await people(client, container)
+    szef, ola, _olek, _ula = (who[n]["headers"] for n in ACCOUNTS)
+    package = PACKAGE.read_bytes()
+    assert (
+        await client.post("/api/addons/upload", content=package, headers=szef)
+    ).status_code == 200
+    process, server = await resources(client, szef)
+    in_process = {"type": "process", "process_id": process, "values": {"liczba": 2}, "input": ""}
+    fixed = {"type": "mcp", "server_id": server, "tool": "light", "arguments": {"room": "salon"}}
+
+    head = await agent(client, container, who["ola"]["id"])
+    assert "process_id" in json.dumps(await use(client, head, "get_schema"))
+    # bez dostępu do celu agent go nie zapisze i nie zostaje po nim pusty pilot
+    refused = await use(
+        client, head, "create", name="Dom", layout=layout(button("a", "esc", action=in_process))
+    )
+    assert "Nie masz dostępu" in refused
+    assert (await use(client, head, "list"))["total"] == 0
+    assert (await use(client, head, "targets", kind="process"))["total"] == 0
+    for kind, item in (("process", process), ("mcp", server)):
+        path = f"/api/sharing/{kind}/{item}/users"
+        await client.put(path, json={"user_ids": [who["ola"]["id"]]}, headers=szef)
+
+    head = await agent(client, container, who["ola"]["id"])
+    assert [p["id"] for p in (await use(client, head, "targets", kind="process"))["items"]] == [
+        process
+    ]
+    inputs = await use(client, head, "targets", kind="process", id=process)
+    assert [f["key"] for f in inputs["inputs"]] == ["liczba"]
+    tools = await use(client, head, "targets", kind="tool", id=server, q="light")
+    assert tools["items"][0]["input_schema"]["required"] == ["room"]
+
+    buttons = layout(
+        button("a", "esc", action=in_process),
+        button("b", "tab", action=fixed),
+        button("c", "space"),
+    )
+    made = await use(client, head, "create", name="Dom", theme="ocean", layout=buttons)
+    assert made["buttons"] == 3, made
+    one = f"/api/x/pilot/pilots/{made['id']}"
+    stored = (await client.get(one, headers=ola)).json()
+    assert stored["layout"] == buttons and stored["theme"] == "ocean" and stored["editable"]
+    mine = await use(client, head, "get", id=made["id"])
+    assert mine["actions"]["a"]["target"] == "Podwajanie" and mine["layout"] == buttons
+    assert "Nieznane narzędzie" in await use(client, head, "press", id=made["id"])
+
+    # element bez pola action zachowuje akcję
+    bare = copy.deepcopy(buttons)
+    for element in bare["rows"][0]["columns"][0]["elements"]:
+        del element["action"]
+    assert (await use(client, head, "save", id=made["id"], layout=bare))["buttons"] == 3
+    assert (await client.get(one, headers=ola)).json()["layout"] == buttons
+
+    # inny użytkownik: prywatnego nie widzi, udostępnionego nie zmienia i nie widzi akcji z układu
+    other = await agent(client, container, who["olek"]["id"])
+    assert (await use(client, other, "list"))["total"] == 0
+    assert "Nie znaleziono" in await use(client, other, "get", id=made["id"])
+    share = f"/api/sharing/x.pilot.pilot/{made['id']}/users"
+    await client.put(share, json={"user_ids": [who["olek"]["id"]]}, headers=ola)
+    other = await agent(client, container, who["olek"]["id"])
+    seen = await use(client, other, "get", id=made["id"])
+    assert all(e["action"] is None for e in seen["layout"]["rows"][0]["columns"][0]["elements"])
+    assert seen["actions"]["a"] == {"kind": "process", "available": False, "reason": "no_access"}
+    for tool in ("save", "delete"):
+        assert "nie powstał w tej rozmowie" in await use(client, other, tool, id=made["id"])
+
+    # przebieg z obcymi danymi nie ustawia i nie zmienia przycisków z akcją
+    foreign = await agent(client, container, who["ola"]["id"], taint="foreign")
+    new = await use(
+        client, foreign, "create", name="Obcy", layout=layout(button("a", "esc", action=fixed))
+    )
+    assert "spoza firmy" in new, new
+    plain = await use(client, foreign, "create", name="Pusty", layout=layout(button("z", "space")))
+    assert plain["buttons"] == 1, plain
+    changed = {**fixed, "arguments": {"room": "sejf"}}
+    for bad in (
+        layout(button("a", "esc", action=changed)),
+        layout(button("x", "esc", action=fixed)),
+        layout(button("c", "space", action=None)),
+    ):
+        # pilot utworzony przez ten sam przebieg, z akcją dopisaną przez człowieka
+        await client.put(
+            f"/api/x/pilot/pilots/{plain['id']}",
+            json={"name": "Pusty", "layout": layout(button("a", "esc", action=fixed))},
+            headers=ola,
+        )
+        answer = await use(client, foreign, "save", id=plain["id"], layout=bad)
+        assert "spoza firmy" in answer, answer
+    renamed = await use(client, foreign, "save", id=plain["id"], name="Inna nazwa")
+    assert renamed["name"] == "Inna nazwa", renamed
+    kept = (await client.get(f"/api/x/pilot/pilots/{plain['id']}", headers=ola)).json()
+    assert kept["layout"] == layout(button("a", "esc", action=fixed))
+
+    # usuwa tylko to, co powstało w tej rozmowie, a wszystko zostaje w audycie
+    assert (await use(client, foreign, "delete", id=plain["id"]))["deleted"] is True
+    async with container.db.sessionmaker() as s:
+        actions = set(
+            await s.scalars(
+                select(audit.AuditLog.action).where(audit.AuditLog.target_type == "addon:pilot")
+            )
+        )
+    assert actions == {"builder.pilot.create", "builder.pilot.update", "builder.pilot.delete"}

@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.errors import DomainError, Forbidden, NotFound
 from pilot_addon.actions import DENIED, Actions
+from pilot_addon.agent import Pilots, agent_tools
 from pilot_addon.layout import THEMES, LayoutError, count_elements, elements, validate
 from pilot_addon.store import Store
 
@@ -134,20 +135,18 @@ def create_router(host: Any) -> APIRouter:
     ) -> dict[str, Any]:
         return await opened(s, actor, found(actor, pilot_id))
 
-    @router.put("/pilots/{pilot_id}")
-    async def save(
-        pilot_id: str, body: Change, actor: Any = Depends(host.current_user), s: Any = session
-    ) -> dict[str, Any]:
-        before = owned(actor, pilot_id)
-        try:
-            layout = validate(body.layout)
-        except LayoutError as exc:
-            raise _bad(str(exc)) from None
-        theme = before["theme"] if body.theme is None else body.theme
+    def themed(theme: str) -> str:
         if theme not in THEMES:
             raise _bad("Nieznany motyw pilota.")
-        # nową albo zmienioną akcję może zapisać tylko ktoś, kto sam ma do niej dostęp
-        kept = [e["action"] for e in elements(before["layout"])]
+        return theme
+
+    async def checked(s: Any, actor: Any, before: dict[str, Any], raw: Any) -> dict[str, Any]:
+        """Czysty układ. Nową albo zmienioną akcję może zapisać tylko ktoś, kto sam ma do niej dostęp."""
+        try:
+            layout = validate(raw)
+        except LayoutError as exc:
+            raise _bad(str(exc)) from None
+        kept = [e["action"] for e in elements(before)]
         actions = Actions(host, s, actor)
         for element in elements(layout):
             action = element["action"]
@@ -160,6 +159,15 @@ def create_router(host: Any) -> APIRouter:
                     "które możesz sam uruchomić.",
                     status_code=403,
                 )
+        return layout
+
+    @router.put("/pilots/{pilot_id}")
+    async def save(
+        pilot_id: str, body: Change, actor: Any = Depends(host.current_user), s: Any = session
+    ) -> dict[str, Any]:
+        before = owned(actor, pilot_id)
+        theme = themed(before["theme"] if body.theme is None else body.theme)
+        layout = await checked(s, actor, before["layout"], body.layout)
         store.save(pilot_id, _name(body.name), theme, layout, actor.user_id, actor.display_name)
         return await opened(s, actor, found(actor, pilot_id))
 
@@ -271,4 +279,8 @@ def create_router(host: Any) -> APIRouter:
     router.share_kinds = {  # type: ignore[attr-defined]
         "pilot": {"label": "pilot", "get": get_shared, "set_visibility": set_visibility}
     }
+    # -------------------------------------------------------- narzędzia agentów (XBPM, A21)
+
+    pilots = Pilots(store, public, opened, visible, found, owned, checked, themed, _name)
+    router.agent_tools = agent_tools(host, pilots)  # type: ignore[attr-defined]
     return router

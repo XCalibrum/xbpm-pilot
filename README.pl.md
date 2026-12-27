@@ -36,7 +36,7 @@ W edytorze zaznacz przycisk i wybierz jego akcję:
   oraz nazwę, opis i schemat narzędzia, żadnych narzędzi), XBPM sprawdza, że odpowiedź jest obiektem JSON z polami ze
   schematu, i sam woła narzędzie.
 
-Model ustawia administrator serwera w **Ustawienia → Dodatki → XBPM Pilot**. Domyślnie to AI poola systemowego.
+Model ustawia administrator serwera w **Ustawienia → Dodatki → Pilot**. Domyślnie to AI poola systemowego.
 
 Nie wpisuj w argumentach ani poleceniu haseł, kluczy i tokenów. Zapisują się w pilocie.
 
@@ -46,6 +46,21 @@ Kliknij pilota na liście. Działają tylko przyciski z akcją. Obok pilota (na 
 przycisk i co stało się po naciśnięciu: kroki procesu na żywo albo wywołanie MCP z argumentami i wynikiem. Pilot ma motyw
 (Klasyczny, Grafit, Ocean, Las, Zachód) zgodny z jasnym i ciemnym wyglądem, a animacje szanują systemowe ograniczenie
 ruchu.
+
+## Agenci
+
+Agenci XBPM, których skille dają zakres Budowniczego **strony** albo **procesy** (w tym architekt XBPM), mogą zarządzać
+pilotami: listują, czytają, tworzą, zmieniają i usuwają je narzędziami `builder_pilot_*`. Działają jako osoba, która
+uruchomiła agenta:
+
+- agent widzi i zmienia tylko to, co ta osoba, a akcję ustawi tylko wtedy, gdy ona sama może ją uruchomić,
+- agent nie naciska przycisków,
+- przebieg, który czytał dane spoza firmy (e-mail, sieć, usługi zewnętrzne), nie ustawia i nie zmienia przycisków z
+  akcją, bo potem nacisnąłby je człowiek,
+- w rozmowie przewodnika agent zmienia i usuwa tylko piloty utworzone w tej rozmowie,
+- każda zmiana trafia do audytu.
+
+Potrzebny jest XBPM z narzędziami agentów dla dodatków. W starszym dodatek działa bez nich.
 
 ## Uprawnienia
 

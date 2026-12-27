@@ -35,7 +35,7 @@ In the editor select a button and choose its action:
   instruction and the name, description and schema of the tool, and no tools), XBPM checks that the answer is a JSON
   object with fields from the schema and calls the tool itself.
 
-The model is set in **Settings → Add-ons → XBPM Pilot** (server administrator). By default it is the system pool AI.
+The model is set in **Settings → Add-ons → Pilot** (server administrator). By default it is the system pool AI.
 
 Do not type passwords, keys or tokens into arguments or instructions. They are saved in the remote.
 
@@ -45,6 +45,21 @@ Click a remote on the list. Only buttons with an action are active. Next to the 
 what each button runs and what happened after each press: the steps of a process run live, or the MCP call with its
 arguments and result. A remote has a theme (Classic, Graphite, Ocean, Forest, Sunset) that follows the light and dark
 mode, and animations respect the reduced motion setting of the system.
+
+## Agents
+
+XBPM agents whose skills give the Builder scope **pages** or **processes** (the XBPM architect among them) can manage
+remotes: list, read, create, change and delete them, with tools named `builder_pilot_*`. They act as the person who
+runs the agent:
+
+- an agent sees and changes only what that person can, and can set an action only when the person can run it,
+- an agent cannot press a button,
+- a run that has read data from outside the company (e-mail, web, outside services) cannot set or change buttons that
+  have an action, because a person would press them later,
+- in a guide conversation the agent changes and deletes only remotes created in that conversation,
+- every change is written to the audit log.
+
+This needs an XBPM with agent tools of add-ons. In older versions the add-on works without them.
 
 ## Permissions
 

@@ -82,7 +82,9 @@ def keep_actions(raw: Any, before: dict[str, Any]) -> Any:
         found = [e for r in out["rows"] for c in r["columns"] for e in c["elements"]]
         for element in found:
             action = old.get(element.get("id"))
-            if action and ("action" not in element or element["action"] == redact(action)):
+            if action and (
+                "action" not in element or element["action"] == redact(action)
+            ):
                 element["action"] = action
     except (KeyError, TypeError, AttributeError):
         pass  # zły kształt zgłosi ``validate``
@@ -91,10 +93,14 @@ def keep_actions(raw: Any, before: dict[str, Any]) -> Any:
 
 def _bound(layout: dict[str, Any]) -> list[str]:
     """Przyciski z akcją razem z tym, co człowiek na nich widzi."""
-    return sorted(json.dumps(e, sort_keys=True) for e in elements(layout) if e["action"])
+    return sorted(
+        json.dumps(e, sort_keys=True) for e in elements(layout) if e["action"]
+    )
 
 
-def _ensure_trusted(foreign: bool, before: dict[str, Any], after: dict[str, Any]) -> None:
+def _ensure_trusted(
+    foreign: bool, before: dict[str, Any], after: dict[str, Any]
+) -> None:
     if foreign and _bound(before) != _bound(after):
         raise DomainError(
             "pilot.foreign_data",
@@ -127,7 +133,12 @@ def schema() -> dict[str, Any]:
                                         "input": "",
                                     },
                                 },
-                                {"id": "e2", "type": "arrow", "value": "up", "action": None},
+                                {
+                                    "id": "e2",
+                                    "type": "arrow",
+                                    "value": "up",
+                                    "action": None,
+                                },
                             ],
                         }
                     ],
@@ -151,7 +162,12 @@ def schema() -> dict[str, Any]:
         "icons": [i for i in ICONS if i],
         "themes": list(THEMES),
         "actions": {
-            "process": {"type": "process", "process_id": "id", "values": {}, "input": "tekst"},
+            "process": {
+                "type": "process",
+                "process_id": "id",
+                "values": {},
+                "input": "tekst",
+            },
             "mcp": {"type": "mcp", "server_id": "id", "tool": "nazwa", "arguments": {}},
             "mcp_prompt": {
                 "type": "mcp_prompt",
@@ -170,13 +186,25 @@ def agent_tools(host: Any, pilots: Pilots) -> dict[str, Any]:
         needle = _text(args, "q").strip().lower()
         limit, offset = _page(args)
         rows = [
-            p for p in store.all() if pilots.visible(call.actor, p) and needle in p["name"].lower()
+            p
+            for p in store.all()
+            if pilots.visible(call.actor, p) and needle in p["name"].lower()
         ]
-        keys = ("id", "name", "owner_name", "visibility", "editable", "buttons", "updated_at")
+        keys = (
+            "id",
+            "name",
+            "owner_name",
+            "visibility",
+            "editable",
+            "buttons",
+            "updated_at",
+        )
         items = []
         for pilot in rows[offset : offset + limit]:
             shown = pilots.public(call.actor, pilot)
-            items.append({**{k: shown[k] for k in keys}, "link": LINK.format(pilot["id"])})
+            items.append(
+                {**{k: shown[k] for k in keys}, "link": LINK.format(pilot["id"])}
+            )
         return {"items": items, "total": len(rows)}
 
     async def get(call: Any, args: dict[str, Any]) -> Any:
@@ -197,10 +225,14 @@ def agent_tools(host: Any, pilots: Pilots) -> dict[str, Any]:
         s, actor = call.session, call.actor
         if kind == "process":
             if item_id:
-                return await host.process(s, actor, item_id) or {"error": "Brak dostępu."}
+                return await host.process(s, actor, item_id) or {
+                    "error": "Brak dostępu."
+                }
             return await host.processes(s, actor, q=needle, limit=limit, offset=offset)
         if kind == "server":
-            return await host.mcp_servers(s, actor, q=needle, limit=limit, offset=offset)
+            return await host.mcp_servers(
+                s, actor, q=needle, limit=limit, offset=offset
+            )
         if kind == "tool":
             server = await host.mcp_tools(s, actor, item_id)
             if server is None:
@@ -223,11 +255,15 @@ def agent_tools(host: Any, pilots: Pilots) -> dict[str, Any]:
         raw = args.get("layout")
         if raw is None:
             return name, theme, before
-        layout = await pilots.checked(call.session, call.actor, before, keep_actions(raw, before))
+        layout = await pilots.checked(
+            call.session, call.actor, before, keep_actions(raw, before)
+        )
         _ensure_trusted(call.foreign, before, layout)
         return name, theme, layout
 
-    def store_it(call: Any, pilot_id: str, name: str, theme: str, layout: dict[str, Any]) -> Any:
+    def store_it(
+        call: Any, pilot_id: str, name: str, theme: str, layout: dict[str, Any]
+    ) -> Any:
         actor = call.actor
         store.save(pilot_id, name, theme, layout, actor.user_id, actor.display_name)
         return {
@@ -257,7 +293,10 @@ def agent_tools(host: Any, pilots: Pilots) -> dict[str, Any]:
     body = {
         "name": text,
         "theme": {**text, "enum": list(THEMES)},
-        "layout": {"type": "object", "description": "układ, opis daje builder_pilot_get_schema"},
+        "layout": {
+            "type": "object",
+            "description": "układ, opis daje builder_pilot_get_schema",
+        },
     }
 
     def tool(

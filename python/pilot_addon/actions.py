@@ -41,17 +41,23 @@ class Actions:
 
     async def process(self, process_id: str) -> dict[str, Any] | None:
         if process_id not in self._processes:
-            self._processes[process_id] = await self.host.process(self.s, self.actor, process_id)
+            self._processes[process_id] = await self.host.process(
+                self.s, self.actor, process_id
+            )
         return self._processes[process_id]
 
     async def server(self, server_id: str) -> dict[str, Any] | None:
         if server_id not in self._servers:
-            self._servers[server_id] = await self.host.mcp_tools(self.s, self.actor, server_id)
+            self._servers[server_id] = await self.host.mcp_tools(
+                self.s, self.actor, server_id
+            )
         return self._servers[server_id]
 
     async def tool(self, server_id: str, name: str) -> dict[str, Any] | None:
         server = await self.server(server_id)
-        return next((t for t in (server or {}).get("tools", []) if t.get("name") == name), None)
+        return next(
+            (t for t in (server or {}).get("tools", []) if t.get("name") == name), None
+        )
 
     async def describe(self, action: dict[str, Any]) -> dict[str, Any]:
         """Bez dostępu nie zdradzamy nazw ani argumentów, tylko powód."""
@@ -76,7 +82,11 @@ class Actions:
                     reason = "no_tool"
         if reason != "no_access" and not self.actor.can("process.run"):
             reason = "no_permission"
-        out: dict[str, Any] = {"kind": kind, "available": reason is None, "reason": reason}
+        out: dict[str, Any] = {
+            "kind": kind,
+            "available": reason is None,
+            "reason": reason,
+        }
         if reason in (None, "not_ready"):
             out["target"] = target
             out["details"] = await self._details(action)
@@ -139,7 +149,9 @@ class Actions:
         out["ok"] = "error" not in out
         return out
 
-    async def _arguments(self, action: dict[str, Any], choice: dict[str, str]) -> dict[str, Any]:
+    async def _arguments(
+        self, action: dict[str, Any], choice: dict[str, str]
+    ) -> dict[str, Any]:
         """Do modelu idzie tylko polecenie autora, nazwa, opis i schemat narzędzia."""
         tool = await self.tool(action["server_id"], action["tool"])
         assert tool is not None

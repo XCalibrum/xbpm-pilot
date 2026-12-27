@@ -150,7 +150,11 @@ def _element(value: Any, seen: set[str], used: set[tuple[str, str]]) -> dict[str
     kind = element.get("type")
     if not isinstance(kind, str) or kind not in VALUES:
         raise LayoutError("Nieznany rodzaj elementu.")
-    out: dict[str, Any] = {"id": ident, "type": kind, "action": _action(element.get("action"))}
+    out: dict[str, Any] = {
+        "id": ident,
+        "type": kind,
+        "action": _action(element.get("action")),
+    }
     allowed = VALUES[kind]
     if allowed is not None:
         chosen = element.get("value")
@@ -165,7 +169,11 @@ def _element(value: Any, seen: set[str], used: set[tuple[str, str]]) -> dict[str
     if kind == "button":
         label = element.get("label", "")
         icon = element.get("icon", "")
-        if not isinstance(label, str) or len(label.strip()) > MAX_LABEL or "\x00" in label:
+        if (
+            not isinstance(label, str)
+            or len(label.strip()) > MAX_LABEL
+            or "\x00" in label
+        ):
             raise LayoutError(f"Napis przycisku może mieć najwyżej {MAX_LABEL} znaków.")
         if not isinstance(icon, str) or icon not in ICONS:
             raise LayoutError("Nieznana ikona przycisku.")
@@ -200,7 +208,10 @@ def validate(layout: Any) -> dict[str, Any]:
                 f"W kolumnie mieści się najwyżej {MAX_COLUMN_ELEMENTS} elementów.",
             )
             columns.append(
-                {"id": column_id, "elements": [_element(e, seen, used) for e in elements]}
+                {
+                    "id": column_id,
+                    "elements": [_element(e, seen, used) for e in elements],
+                }
             )
         rows.append({"id": row_id, "columns": columns})
     return {"rows": rows}

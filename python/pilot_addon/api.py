@@ -72,7 +72,9 @@ def create_router(host: Any) -> APIRouter:
     def visible(actor: Any, pilot: dict[str, Any]) -> bool:
         return host.can_view(actor, pilot["id"], pilot["owner_id"], pilot["visibility"])
 
-    def public(actor: Any, pilot: dict[str, Any], *, layout: bool = False) -> dict[str, Any]:
+    def public(
+        actor: Any, pilot: dict[str, Any], *, layout: bool = False
+    ) -> dict[str, Any]:
         out = {
             "id": pilot["id"],
             "name": pilot["name"],
@@ -125,7 +127,9 @@ def create_router(host: Any) -> APIRouter:
     session = Depends(host.db_session)
 
     @router.post("/pilots", status_code=201)
-    async def create(body: NewPilot, actor: Any = Depends(host.current_user)) -> dict[str, Any]:
+    async def create(
+        body: NewPilot, actor: Any = Depends(host.current_user)
+    ) -> dict[str, Any]:
         pilot = store.create(actor.user_id, actor.display_name, _name(body.name))
         return {**public(actor, pilot, layout=True), "actions": {}}
 
@@ -140,7 +144,9 @@ def create_router(host: Any) -> APIRouter:
             raise _bad("Nieznany motyw pilota.")
         return theme
 
-    async def checked(s: Any, actor: Any, before: dict[str, Any], raw: Any) -> dict[str, Any]:
+    async def checked(
+        s: Any, actor: Any, before: dict[str, Any], raw: Any
+    ) -> dict[str, Any]:
         """Czysty układ. Nową albo zmienioną akcję może zapisać tylko ktoś, kto sam ma do niej dostęp."""
         try:
             layout = validate(raw)
@@ -163,20 +169,30 @@ def create_router(host: Any) -> APIRouter:
 
     @router.put("/pilots/{pilot_id}")
     async def save(
-        pilot_id: str, body: Change, actor: Any = Depends(host.current_user), s: Any = session
+        pilot_id: str,
+        body: Change,
+        actor: Any = Depends(host.current_user),
+        s: Any = session,
     ) -> dict[str, Any]:
         before = owned(actor, pilot_id)
         theme = themed(before["theme"] if body.theme is None else body.theme)
         layout = await checked(s, actor, before["layout"], body.layout)
-        store.save(pilot_id, _name(body.name), theme, layout, actor.user_id, actor.display_name)
+        store.save(
+            pilot_id, _name(body.name), theme, layout, actor.user_id, actor.display_name
+        )
         return await opened(s, actor, found(actor, pilot_id))
 
     @router.post("/pilots/{pilot_id}/press")
     async def press(
-        pilot_id: str, body: Press, actor: Any = Depends(host.current_user), s: Any = session
+        pilot_id: str,
+        body: Press,
+        actor: Any = Depends(host.current_user),
+        s: Any = session,
     ) -> dict[str, Any]:
         pilot = found(actor, pilot_id)
-        element = next((e for e in elements(pilot["layout"]) if e["id"] == body.element_id), None)
+        element = next(
+            (e for e in elements(pilot["layout"]) if e["id"] == body.element_id), None
+        )
         if element is None or not element["action"]:
             raise _bad("Ten przycisk nie ma akcji.")
         actions = Actions(host, s, actor)
@@ -193,7 +209,9 @@ def create_router(host: Any) -> APIRouter:
                 "Ten przycisk ktoś właśnie zmienił. Sprawdź, co teraz uruchamia, i naciśnij ponownie.",
                 status_code=409,
             )
-        return await actions.run(element["action"], store.settings(), f"Pilot: {pilot['name']}")
+        return await actions.run(
+            element["action"], store.settings(), f"Pilot: {pilot['name']}"
+        )
 
     # -------------------------------------------------------- wybór akcji w edytorze
 
@@ -205,7 +223,9 @@ def create_router(host: Any) -> APIRouter:
         actor: Any = Depends(host.current_user),
         s: Any = session,
     ) -> dict[str, Any]:
-        page = await host.processes(s, actor, q=q[:100], limit=_limit(limit), offset=max(0, offset))
+        page = await host.processes(
+            s, actor, q=q[:100], limit=_limit(limit), offset=max(0, offset)
+        )
         return dict(page)
 
     @router.get("/servers")
@@ -256,7 +276,9 @@ def create_router(host: Any) -> APIRouter:
         return store.settings()
 
     @router.put("/settings")
-    async def save_settings(body: Model, _: Any = Depends(host.admin)) -> dict[str, str]:
+    async def save_settings(
+        body: Model, _: Any = Depends(host.admin)
+    ) -> dict[str, str]:
         store.save_settings(body.runtime, body.model)
         return store.settings()
 
@@ -276,11 +298,21 @@ def create_router(host: Any) -> APIRouter:
     async def set_visibility(pilot_id: str, visibility: str) -> None:
         store.set_visibility(pilot_id, visibility)
 
+    async def find_ids(prefix: str) -> list[str]:
+        return store.ids(prefix)
+
     router.share_kinds = {  # type: ignore[attr-defined]
-        "pilot": {"label": "pilot", "get": get_shared, "set_visibility": set_visibility}
+        "pilot": {
+            "label": "pilot",
+            "get": get_shared,
+            "set_visibility": set_visibility,
+            "find": find_ids,
+        }
     }
     # -------------------------------------------------------- narzędzia agentów (XBPM, A21)
 
-    pilots = Pilots(store, public, opened, visible, found, owned, checked, themed, _name)
+    pilots = Pilots(
+        store, public, opened, visible, found, owned, checked, themed, _name
+    )
     router.agent_tools = agent_tools(host, pilots)  # type: ignore[attr-defined]
     return router

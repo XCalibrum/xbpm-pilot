@@ -63,7 +63,6 @@ export function PilotList() {
   const columns = [
     { id: "buttons", label: t("col_buttons") },
     { id: "rows", label: t("col_rows") },
-    { id: "owner", label: t("col_owner") },
   ];
   const activeFilters = [
     ...(filter.scope !== "all" ? [host(`visibility.scope.${filter.scope}`)] : []),
@@ -134,10 +133,9 @@ function PilotTile({ pilot: p, reload, fail }) {
       to={`${HOME}/${p.id}`}
       mark={<TileIcon icon={Gamepad2} />}
       title={p.name}
-      subtitle={p.owner_name}
       audit={p}
       meta={[t("buttons", { count: p.buttons }), t("rows", { count: p.rows }), ...(p.visibility === "public" ? [t("public")] : [])]}
-      cells={{ buttons: p.buttons, rows: p.rows, owner: p.owner_name }}
+      cells={{ buttons: p.buttons, rows: p.rows }}
       action={
         <TileActions
           editTo={`${HOME}/${p.id}`}

@@ -119,7 +119,9 @@ def validate(layout: Any) -> dict[str, Any]:
     seen: set[str] = set()
     used: set[tuple[str, str]] = set()
     rows = []
-    for raw_row in _list(layout.get("rows"), MAX_ROWS, f"Pilot może mieć najwyżej {MAX_ROWS} wierszy."):
+    for raw_row in _list(
+        layout.get("rows"), MAX_ROWS, f"Pilot może mieć najwyżej {MAX_ROWS} wierszy."
+    ):
         row, row_id = _node(raw_row, seen)
         message = f"Wiersz ma od 1 do {MAX_COLUMNS} kolumn."
         raw_columns = _list(row.get("columns"), MAX_COLUMNS, message)

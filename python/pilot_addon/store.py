@@ -65,7 +65,17 @@ class Store:
             db.execute(
                 "INSERT INTO pilots (id, owner_id, name, layout, created_at, created_by,"
                 " updated_at, updated_by_id, updated_by) VALUES (?,?,?,?,?,?,?,?,?)",
-                (pilot_id, owner_id, name, '{"rows": []}', now, owner_name, now, owner_id, owner_name),
+                (
+                    pilot_id,
+                    owner_id,
+                    name,
+                    '{"rows": []}',
+                    now,
+                    owner_name,
+                    now,
+                    owner_id,
+                    owner_name,
+                ),
             )
         pilot = self.get(pilot_id)
         assert pilot is not None
@@ -78,7 +88,14 @@ class Store:
             db.execute(
                 "UPDATE pilots SET name = ?, layout = ?, updated_at = ?, updated_by_id = ?,"
                 " updated_by = ? WHERE id = ?",
-                (name, json.dumps(layout, ensure_ascii=False), _now(), user_id, user_name, pilot_id),
+                (
+                    name,
+                    json.dumps(layout, ensure_ascii=False),
+                    _now(),
+                    user_id,
+                    user_name,
+                    pilot_id,
+                ),
             )
 
     def set_visibility(self, pilot_id: str, visibility: str) -> None:

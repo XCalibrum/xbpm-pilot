@@ -10,7 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-from pilot_addon.layout import LayoutError, count_elements, validate  # noqa: E402
+from pilot_addon.layout import LayoutError, count_elements, validate
 
 
 def layout(*elements: dict, columns: int = 1) -> dict:

@@ -33,6 +33,7 @@ import {
   Volume2,
   X,
 } from "lucide-react";
+import { useTexts } from "./texts";
 
 export const ICONS = {
   play: Play,
@@ -74,6 +75,7 @@ export function keyName(element, t) {
 }
 
 export function KeyFace({ element }) {
+  const t = useTexts();
   const { type, value } = element;
   if (type === "arrow") {
     const Icon = ARROWS[value];
@@ -94,7 +96,7 @@ export function KeyFace({ element }) {
   return (
     <>
       {Icon && <Icon size={16} aria-hidden />}
-      <span className="xp-cap">{{ space: "Space", tab: "Tab", enter: "Enter", esc: "Esc" }[type]}</span>
+      <span className="xp-cap">{t(`kind.${type}`)}</span>
     </>
   );
 }

@@ -14,11 +14,11 @@ import pytest
 
 pytest.importorskip("modules.addons", reason="test działa tylko w środowisku XBPM")
 
-from modules import identity  # noqa: E402
-from modules.identity import sessions  # noqa: E402
+from modules import identity
+from modules.identity import sessions
 
 PACKAGE = Path(__file__).resolve().parents[1] / "dist" / "xbpm-pilot.zip"
-PASSWORD = "Atrapa-Testowa#3x9-test"
+PASSWORD = "Atrapa-Testowa#3x9-test"  # noqa: S105
 ACCOUNTS = {
     "szef": ["administrator"],
     "ola": ["executor"],
@@ -59,10 +59,17 @@ async def test_whole_flow(client: Any, container: Any, settings: Any, tmp_path: 
     szef, ola, olek, ula = (who[n]["headers"] for n in ACCOUNTS)
 
     package = PACKAGE.read_bytes()
-    assert (await client.post("/api/addons/upload", content=package, headers=ola)).status_code == 403
+    assert (
+        await client.post("/api/addons/upload", content=package, headers=ola)
+    ).status_code == 403
     installed = await client.post("/api/addons/upload", content=package, headers=szef)
     assert installed.status_code == 200, installed.text
-    assert installed.json()["menu"] == {"label": "Pilot", "after": "/tasks", "nested": False, "icon": "remote"}
+    assert installed.json()["menu"] == {
+        "label": "Pilot",
+        "after": "/tasks",
+        "nested": False,
+        "icon": "remote",
+    }
     listed = (await client.get("/api/addons", headers=ola)).json()["installed"]
     assert [a["id"] for a in listed] == ["pilot"]
     script = await client.get("/api/addons/pilot/web/index.js", headers=ola)
@@ -76,7 +83,9 @@ async def test_whole_flow(client: Any, container: Any, settings: Any, tmp_path: 
     one = f"{base}/{created.json()['id']}"
     assert created.json()["layout"] == {"rows": []} and created.json()["editable"] is True
 
-    good = layout(button("a", "arrow", value="up"), button("b", "letter", value="K"), button("c", "esc"))
+    good = layout(
+        button("a", "arrow", value="up"), button("b", "letter", value="K"), button("c", "esc")
+    )
     saved = await client.put(one, json={"name": "Salon", "layout": good}, headers=ola)
     assert saved.status_code == 200, saved.text
     assert saved.json()["buttons"] == 3 and saved.json()["layout"] == good
@@ -99,7 +108,9 @@ async def test_whole_flow(client: Any, container: Any, settings: Any, tmp_path: 
     assert (await client.get(share, headers=olek)).status_code == 404
     done = await client.put(f"{share}/users", json={"user_ids": [who["olek"]["id"]]}, headers=ola)
     assert done.status_code == 200, done.text
-    group = await client.post("/api/groups", json={"name": "Dyżur", "user_ids": [who["ula"]["id"]]}, headers=szef)
+    group = await client.post(
+        "/api/groups", json={"name": "Dyżur", "user_ids": [who["ula"]["id"]]}, headers=szef
+    )
     assert group.status_code == 201, group.text
     group_id = group.json()["id"]
     done = await client.put(f"{share}/groups", json={"group_ids": [group_id]}, headers=ola)
@@ -109,9 +120,13 @@ async def test_whole_flow(client: Any, container: Any, settings: Any, tmp_path: 
         seen = await client.get(one, headers=head)
         assert seen.status_code == 200, seen.text
         assert seen.json()["editable"] is False
-        assert (await client.put(one, json={"name": "X", "layout": good}, headers=head)).status_code == 403
+        assert (
+            await client.put(one, json={"name": "X", "layout": good}, headers=head)
+        ).status_code == 403
         assert (await client.delete(one, headers=head)).status_code == 403
-        assert (await client.put(f"{share}/users", json={"user_ids": []}, headers=head)).status_code == 403
+        assert (
+            await client.put(f"{share}/users", json={"user_ids": []}, headers=head)
+        ).status_code == 403
 
     # publiczny widzą wszyscy
     await client.put(f"{share}/users", json={"user_ids": []}, headers=ola)
@@ -123,7 +138,9 @@ async def test_whole_flow(client: Any, container: Any, settings: Any, tmp_path: 
 
     # dane przetrwają usunięcie i ponowną instalację
     assert (await client.delete("/api/addons/pilot", headers=szef)).status_code == 204
-    assert (await client.post("/api/addons/upload", content=package, headers=szef)).status_code == 200
+    assert (
+        await client.post("/api/addons/upload", content=package, headers=szef)
+    ).status_code == 200
     assert (await client.get(one, headers=ola)).json()["layout"] == good
     assert (await client.delete(one, headers=ola)).status_code == 204
     assert (await client.get(base, headers=ola)).json()["items"] == []

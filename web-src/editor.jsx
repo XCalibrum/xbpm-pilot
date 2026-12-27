@@ -40,25 +40,27 @@ export function PilotPage() {
 /** Cudzy pilot: tylko wygląd. Przyciski bez akcji są nieaktywne. */
 function Preview({ pilot }) {
   const t = useTexts();
-  const { Page } = ui;
+  const { Card, Page } = ui;
   return (
     <Page title={pilot.name} crumbs={[{ label: "Pilot", to: HOME }]}>
-      <div className="xp-remote" role="group" aria-label={t("remote")}>
-        <span className="xp-led" aria-hidden />
-        {pilot.layout.rows.map((row) => (
-          <div key={row.id} className="xp-columns">
-            {row.columns.map((column) => (
-              <div key={column.id} className="xp-col">
-                {column.elements.map((element) => (
-                  <button key={element.id} type="button" disabled className="xp-key" data-kind={element.type} aria-label={keyName(element, t)}>
-                    <KeyFace element={element} />
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
+      <Card title={t("layout")} collapseKey="pilot-preview">
+        <div className="xp-remote" role="group" aria-label={t("remote")}>
+          <span className="xp-led" aria-hidden />
+          {pilot.layout.rows.map((row) => (
+            <div key={row.id} className="xp-columns">
+              {row.columns.map((column) => (
+                <div key={column.id} className="xp-col">
+                  {column.elements.map((element) => (
+                    <button key={element.id} type="button" disabled className="xp-key" data-kind={element.type} aria-label={keyName(element, t)} title={keyName(element, t)}>
+                      <KeyFace element={element} />
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </Card>
     </Page>
   );
 }
@@ -301,6 +303,7 @@ function Canvas({ canvas, layout, selected, activeColumn, drag, onSelect, onColu
                           data-focus={element.id}
                           data-kind={element.type}
                           aria-label={keyName(element, t)}
+                          title={keyName(element, t)}
                           aria-pressed={element.id === selected}
                           onPointerDown={(e) => drag.start(e, { kind: "element", id: element.id, label: keyName(element, t) })}
                           onClick={() => !drag.dragged() && onSelect(element.id)}

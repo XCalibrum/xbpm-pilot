@@ -4,6 +4,8 @@
 export const MAX_ROWS = 30;
 export const MAX_COLUMNS = 6;
 export const MAX_COLUMN_ELEMENTS = 12;
+/** motywy pilota, kolory z tokenów aplikacji (pusty: klasyczny) */
+export const THEMES = ["", "graphite", "ocean", "forest", "sunset"];
 
 export const VALUES = {
   arrow: ["up", "down", "left", "right"],
@@ -17,7 +19,7 @@ export const UNIQUE = ["arrow", "letter"];
 
 export const newId = () => Math.random().toString(36).slice(2, 10);
 
-const elementsOf = (layout) => layout.rows.flatMap((r) => r.columns.flatMap((c) => c.elements));
+export const elementsOf = (layout) => layout.rows.flatMap((r) => r.columns.flatMap((c) => c.elements));
 const columnsOf = (layout) => layout.rows.flatMap((r) => r.columns);
 const clone = (layout) => ({ rows: layout.rows.map((r) => ({ ...r, columns: r.columns.map((c) => ({ ...c, elements: [...c.elements] })) })) });
 const column = (elements = []) => ({ id: newId(), elements });

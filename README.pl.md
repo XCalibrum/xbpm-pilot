@@ -5,7 +5,7 @@ je innym.
 
 English: [README.md](README.md).
 
-**Wymaga XBPM z udostępnianiem elementów dodatków** (nowszy niż 0.5.5).
+**Wymaga XBPM 0.5.6 albo nowszego.**
 
 ## Instalacja
 
@@ -25,15 +25,38 @@ instaluje tylko administrator serwera. **Pilot** pojawia się w grupie System w 
 
 Lista ma kafelki i tabelę, szukanie, pasek liter, strony i własne widoki.
 
+## Akcje
+
+W edytorze zaznacz przycisk i wybierz jego akcję:
+
+- **Proces**: opublikowany proces startuje z zapisanymi wartościami i tekstem wejściowym. Bez AI.
+- **Narzędzie MCP**: jedno narzędzie ze stałymi argumentami, wpisanymi w formularz zbudowany ze schematu narzędzia.
+  Bez AI.
+- **Polecenie dla AI**: piszesz, co ma zrobić narzędzie. Model układa tylko obiekt argumentów (dostaje Twoje polecenie
+  oraz nazwę, opis i schemat narzędzia, żadnych narzędzi), XBPM sprawdza, że odpowiedź jest obiektem JSON z polami ze
+  schematu, i sam woła narzędzie.
+
+Model ustawia administrator serwera w **Ustawienia → Dodatki → XBPM Pilot**. Domyślnie to AI poola systemowego.
+
+Nie wpisuj w argumentach ani poleceniu haseł, kluczy i tokenów. Zapisują się w pilocie.
+
+## Uruchamianie
+
+Kliknij pilota na liście. Działają tylko przyciski z akcją. Obok pilota (na telefonie pod nim) widać, co uruchamia każdy
+przycisk i co stało się po naciśnięciu: kroki procesu na żywo albo wywołanie MCP z argumentami i wynikiem. Pilot ma motyw
+(Klasyczny, Grafit, Ocean, Las, Zachód) zgodny z jasnym i ciemnym wyglądem, a animacje szanują systemowe ograniczenie
+ruchu.
+
 ## Uprawnienia
 
 Piloty może tworzyć każdy zalogowany. Pilot jest prywatny, dopóki właściciel nie udostępni go osobom lub grupom albo nie
 uczyni publicznym. Zmienia i usuwa go tylko właściciel albo administrator.
 
-## Czego jeszcze nie ma
-
-Przyciski nic jeszcze nie robią. Podpinanie procesów i operacji MCP oraz uruchamianie pilota pojawi się w kolejnej
-wersji.
+Przycisk zawsze działa **z prawami osoby, która go naciska**. Udostępnienie pilota nie daje dostępu do jego procesów ani
+serwerów MCP: bez tego dostępu przycisk jest nieaktywny. Ktoś inny może ustawić przycisk, który naciskasz ze swoimi
+prawami, dlatego widok pilota pokazuje prawdziwy proces albo serwer i narzędzie każdego przycisku, niezależnie od napisu
+na nim. Zapisanie nowej albo zmienionej akcji wymaga, żeby autor sam mógł ją uruchomić. Gdy przycisk zmieni się, kiedy
+patrzysz na pilota, naciśnięcie jest odrzucane, dopóki nie zobaczysz nowego celu.
 
 ## Dane
 

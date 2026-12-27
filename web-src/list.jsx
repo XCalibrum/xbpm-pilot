@@ -138,7 +138,7 @@ function PilotTile({ pilot: p, reload, fail }) {
       cells={{ buttons: p.buttons, rows: p.rows }}
       action={
         <TileActions
-          editTo={`${HOME}/${p.id}`}
+          editTo={`${HOME}/${p.id}/edit`}
           readOnly={!p.editable}
           name={p.name}
           deletePath={`/x/pilot/pilots/${p.id}`}
@@ -166,7 +166,7 @@ export function CreatePage() {
     setErrors([]);
     try {
       const pilot = await api("/x/pilot/pilots", { method: "POST", body: { name } });
-      navigate(`${HOME}/${pilot.id}`, { replace: true });
+      navigate(`${HOME}/${pilot.id}/edit`, { replace: true });
     } catch (e) {
       setErrors([e instanceof ApiError ? e.message : humanMessage(e)]);
       setBusy(false);

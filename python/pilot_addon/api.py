@@ -2,6 +2,7 @@
 """API dodatku. Każdy zalogowany tworzy piloty i widzi swoje, publiczne oraz udostępnione mu.
 
 Zmienia i usuwa właściciel albo administrator. Dostępy osób i grup trzyma platforma (``share_kinds``).
+Naciśnięcie przycisku działa z prawami naciskającego, a akcja pochodzi wyłącznie z zapisanego układu.
 """
 
 from __future__ import annotations
@@ -9,10 +10,11 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.errors import DomainError, Forbidden, NotFound
-from pilot_addon.layout import LayoutError, count_elements, validate
+from pilot_addon.actions import DENIED, Actions
+from pilot_addon.layout import THEMES, LayoutError, count_elements, elements, validate
 from pilot_addon.store import Store
 
 MAX_NAME = 80
@@ -25,6 +27,23 @@ class NewPilot(BaseModel):
 class Change(BaseModel):
     name: str = Field(max_length=MAX_NAME)
     layout: dict[str, Any]
+    #: brak: motyw bez zmian
+    theme: str | None = Field(default=None, max_length=40)
+
+
+class Press(BaseModel):
+    """Tylko wskazanie przycisku. Akcji ani argumentów klient nie przysyła (inne pola są odrzucane)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    element_id: str = Field(max_length=40)
+    #: ``key`` z opisu akcji, którą człowiek widział: gdy przycisk się zmienił, nic nie uruchamiamy
+    seen: str = Field(default="", max_length=64)
+
+
+class Model(BaseModel):
+    runtime: str = Field(default="", max_length=40)
+    model: str = Field(default="", max_length=200)
 
 
 def _bad(message: str) -> DomainError:
@@ -36,6 +55,10 @@ def _name(value: str) -> str:
     if not name or "\x00" in name:
         raise _bad("Podaj nazwę pilota.")
     return name
+
+
+def _limit(value: int) -> int:
+    return max(1, min(value, 200))
 
 
 def create_router(host: Any) -> APIRouter:
@@ -68,6 +91,20 @@ def create_router(host: Any) -> APIRouter:
             out["layout"] = pilot["layout"]
         return out
 
+    async def opened(s: Any, actor: Any, pilot: dict[str, Any]) -> dict[str, Any]:
+        """Pilot z układem i opisem akcji dla tej osoby. Kto nie edytuje, nie dostaje akcji z układu."""
+        out = public(actor, pilot, layout=True)
+        actions = Actions(host, s, actor)
+        out["actions"] = {
+            e["id"]: await actions.describe(e["action"])
+            for e in elements(pilot["layout"])
+            if e["action"]
+        }
+        if not out["editable"]:
+            for e in elements(out["layout"]):  # świeża kopia z bazy
+                e["action"] = None
+        return out
+
     def found(actor: Any, pilot_id: str) -> dict[str, Any]:
         pilot = store.get(pilot_id)
         if pilot is None or not visible(actor, pilot):
@@ -84,26 +121,136 @@ def create_router(host: Any) -> APIRouter:
     async def listing(actor: Any = Depends(host.current_user)) -> dict[str, Any]:
         return {"items": [public(actor, p) for p in store.all() if visible(actor, p)]}
 
+    session = Depends(host.db_session)
+
     @router.post("/pilots", status_code=201)
     async def create(body: NewPilot, actor: Any = Depends(host.current_user)) -> dict[str, Any]:
         pilot = store.create(actor.user_id, actor.display_name, _name(body.name))
-        return public(actor, pilot, layout=True)
+        return {**public(actor, pilot, layout=True), "actions": {}}
 
     @router.get("/pilots/{pilot_id}")
-    async def one(pilot_id: str, actor: Any = Depends(host.current_user)) -> dict[str, Any]:
-        return public(actor, found(actor, pilot_id), layout=True)
+    async def one(
+        pilot_id: str, actor: Any = Depends(host.current_user), s: Any = session
+    ) -> dict[str, Any]:
+        return await opened(s, actor, found(actor, pilot_id))
 
     @router.put("/pilots/{pilot_id}")
     async def save(
-        pilot_id: str, body: Change, actor: Any = Depends(host.current_user)
+        pilot_id: str, body: Change, actor: Any = Depends(host.current_user), s: Any = session
     ) -> dict[str, Any]:
-        owned(actor, pilot_id)
+        before = owned(actor, pilot_id)
         try:
             layout = validate(body.layout)
         except LayoutError as exc:
             raise _bad(str(exc)) from None
-        store.save(pilot_id, _name(body.name), layout, actor.user_id, actor.display_name)
-        return public(actor, found(actor, pilot_id), layout=True)
+        theme = before["theme"] if body.theme is None else body.theme
+        if theme not in THEMES:
+            raise _bad("Nieznany motyw pilota.")
+        # nową albo zmienioną akcję może zapisać tylko ktoś, kto sam ma do niej dostęp
+        kept = [e["action"] for e in elements(before["layout"])]
+        actions = Actions(host, s, actor)
+        for element in elements(layout):
+            action = element["action"]
+            if not action or action in kept:
+                continue
+            if (await actions.describe(action))["reason"] in DENIED:
+                raise DomainError(
+                    "pilot.action_denied",
+                    "Nie masz dostępu do akcji jednego z przycisków. Wybierz proces albo narzędzie, "
+                    "które możesz sam uruchomić.",
+                    status_code=403,
+                )
+        store.save(pilot_id, _name(body.name), theme, layout, actor.user_id, actor.display_name)
+        return await opened(s, actor, found(actor, pilot_id))
+
+    @router.post("/pilots/{pilot_id}/press")
+    async def press(
+        pilot_id: str, body: Press, actor: Any = Depends(host.current_user), s: Any = session
+    ) -> dict[str, Any]:
+        pilot = found(actor, pilot_id)
+        element = next((e for e in elements(pilot["layout"]) if e["id"] == body.element_id), None)
+        if element is None or not element["action"]:
+            raise _bad("Ten przycisk nie ma akcji.")
+        actions = Actions(host, s, actor)
+        info = await actions.describe(element["action"])
+        if not info["available"]:
+            raise DomainError(
+                "pilot.unavailable",
+                "Ten przycisk nie jest dla Ciebie dostępny. Potrzebujesz dostępu do tego, co uruchamia.",
+                status_code=403,
+            )
+        if body.seen and body.seen != info["key"]:
+            raise DomainError(
+                "pilot.changed",
+                "Ten przycisk ktoś właśnie zmienił. Sprawdź, co teraz uruchamia, i naciśnij ponownie.",
+                status_code=409,
+            )
+        return await actions.run(element["action"], store.settings(), f"Pilot: {pilot['name']}")
+
+    # -------------------------------------------------------- wybór akcji w edytorze
+
+    @router.get("/processes")
+    async def processes(
+        q: str = "",
+        limit: int = 20,
+        offset: int = 0,
+        actor: Any = Depends(host.current_user),
+        s: Any = session,
+    ) -> dict[str, Any]:
+        page = await host.processes(s, actor, q=q[:100], limit=_limit(limit), offset=max(0, offset))
+        return dict(page)
+
+    @router.get("/servers")
+    async def servers(
+        q: str = "",
+        limit: int = 20,
+        offset: int = 0,
+        actor: Any = Depends(host.current_user),
+        s: Any = session,
+    ) -> dict[str, Any]:
+        page = await host.mcp_servers(
+            s, actor, q=q[:100], limit=_limit(limit), offset=max(0, offset)
+        )
+        return dict(page)
+
+    @router.get("/servers/{server_id}/tools")
+    async def tools(
+        server_id: str,
+        q: str = "",
+        name: str = "",
+        limit: int = 20,
+        offset: int = 0,
+        actor: Any = Depends(host.current_user),
+        s: Any = session,
+    ) -> dict[str, Any]:
+        server = await host.mcp_tools(s, actor, server_id)
+        if server is None:
+            raise NotFound("serwer MCP", server_id)
+        needle = q.strip().lower()
+        rows = [
+            {
+                "id": t["name"],
+                "name": t["name"],
+                "description": t.get("description") or "",
+                "input_schema": t.get("input_schema") or {},
+            }
+            for t in server["tools"]
+            if (not name or t["name"] == name)
+            and needle in f"{t['name']} {t.get('description') or ''}".lower()
+        ]
+        start = max(0, offset)
+        return {"items": rows[start : start + _limit(limit)], "total": len(rows)}
+
+    # -------------------------------------------------------- ustawienia dodatku
+
+    @router.get("/settings")
+    async def settings(_: Any = Depends(host.admin)) -> dict[str, str]:
+        return store.settings()
+
+    @router.put("/settings")
+    async def save_settings(body: Model, _: Any = Depends(host.admin)) -> dict[str, str]:
+        store.save_settings(body.runtime, body.model)
+        return store.settings()
 
     @router.delete("/pilots/{pilot_id}", status_code=204)
     async def remove(pilot_id: str, actor: Any = Depends(host.current_user)) -> None:

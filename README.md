@@ -5,7 +5,7 @@ dragging and share them with other people.
 
 Polski opis: [README.pl.md](README.pl.md).
 
-**Requires XBPM with shareable add-on items** (newer than 0.5.5).
+**Requires XBPM 0.5.6 or newer.**
 
 ## Install
 
@@ -25,14 +25,37 @@ administrator can install an add-on. **Pilot** appears in the System group of th
 
 The list has tiles and a table, search, the letter bar, pages and your own list views.
 
+## Actions
+
+In the editor select a button and choose its action:
+
+- **Process**: the published process starts with the values and the input text you saved. No AI is used.
+- **MCP tool**: one tool is called with fixed arguments, filled in a form built from the tool schema. No AI is used.
+- **Instruction for AI**: you write what the tool should do. The model only builds the arguments object (it gets your
+  instruction and the name, description and schema of the tool, and no tools), XBPM checks that the answer is a JSON
+  object with fields from the schema and calls the tool itself.
+
+The model is set in **Settings → Add-ons → XBPM Pilot** (server administrator). By default it is the system pool AI.
+
+Do not type passwords, keys or tokens into arguments or instructions. They are saved in the remote.
+
+## Run a remote
+
+Click a remote on the list. Only buttons with an action are active. Next to the remote (below it on a phone) you see
+what each button runs and what happened after each press: the steps of a process run live, or the MCP call with its
+arguments and result. A remote has a theme (Classic, Graphite, Ocean, Forest, Sunset) that follows the light and dark
+mode, and animations respect the reduced motion setting of the system.
+
 ## Permissions
 
 Every signed-in user can create remotes. A remote is private until its owner shares it with users or groups, or makes it
 public. Only the owner and administrators can change or delete it.
 
-## Not yet
-
-Buttons do nothing yet. Attaching processes and MCP operations and running a remote come in a later version.
+A button always runs **with the rights of the person who presses it**. Sharing a remote gives no access to its
+processes or MCP servers: without that access the button is inactive. Because someone else can set up a button that you
+press with your rights, the run view shows the real process or server and tool of every button, whatever its label
+says. Saving a new or changed action requires that the author can run it. If a button changes while you look at the
+remote, the press is refused until you see the new target.
 
 ## Data
 

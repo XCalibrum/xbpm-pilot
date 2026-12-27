@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
  * Edytor pilota (podwidok z breadcrumbem): paleta, pilot i ustawienia zaznaczonego elementu. Zmiany zapisuje
- * przycisk „Zapisz”, jak w innych formularzach. Kto nie jest właścicielem, widzi pilota bez edycji.
+ * przycisk „Zapisz”, jak w innych formularzach. Kto nie jest właścicielem, trafia do widoku pilota.
  */
 import { api, dom, humanMessage, ui } from "@xbpm/sdk";
 import { Columns3, GripHorizontal, GripVertical, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { ActionCard } from "./actions";
 import { useDrag } from "./dnd";
 import { ARROWS, ICONS, KeyFace, keyName } from "./keys";
 import * as L from "./layout";
@@ -34,35 +35,7 @@ export function PilotPage() {
         {error ? <Alert>{error}</Alert> : <ProgressIndicator active />}
       </Page>
     );
-  return pilot.editable ? <Editor key={pilot.id} pilot={pilot} /> : <Preview pilot={pilot} />;
-}
-
-/** Cudzy pilot: tylko wygląd. Przyciski bez akcji są nieaktywne. */
-function Preview({ pilot }) {
-  const t = useTexts();
-  const { Card, Page } = ui;
-  return (
-    <Page title={pilot.name} crumbs={[{ label: "Pilot", to: HOME }]}>
-      <Card title={t("layout")} collapseKey="pilot-preview">
-        <div className="xp-remote" role="group" aria-label={t("remote")}>
-          <span className="xp-led" aria-hidden />
-          {pilot.layout.rows.map((row) => (
-            <div key={row.id} className="xp-columns">
-              {row.columns.map((column) => (
-                <div key={column.id} className="xp-col">
-                  {column.elements.map((element) => (
-                    <button key={element.id} type="button" disabled className="xp-key" data-kind={element.type} aria-label={keyName(element, t)} title={keyName(element, t)}>
-                      <KeyFace element={element} />
-                    </button>
-                  ))}
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-      </Card>
-    </Page>
-  );
+  return pilot.editable ? <Editor key={pilot.id} pilot={pilot} /> : <Navigate to={`${HOME}/${pilot.id}`} replace />;
 }
 
 function Editor({ pilot }) {
@@ -71,6 +44,9 @@ function Editor({ pilot }) {
   const { Card, FormPage, InputField, ProgressIndicator } = ui;
   const [name, setName] = useState(pilot.name);
   const [layout, setLayout] = useState(pilot.layout);
+  const [theme, setTheme] = useState(pilot.theme);
+  /** pola argumentów z niepoprawnym JSON-em: blokują zapis */
+  const invalid = useRef(new Set());
   const [selected, setSelected] = useState(null);
   const [activeColumn, setActiveColumn] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -117,12 +93,26 @@ function Editor({ pilot }) {
   };
   const drag = useDrag(canvas, onDrop);
 
+  const patchAction = (id, change) =>
+    setLayout((l) => {
+      const found = L.findElement(l, id);
+      if (!found) return l;
+      const action = change(found.element.action);
+      return action === found.element.action ? l : L.updateElement(l, id, { action });
+    });
+  const onInvalid = (field, bad) => {
+    if (field === null) invalid.current.clear();
+    else if (bad) invalid.current.add(field);
+    else invalid.current.delete(field);
+  };
+
   const save = async () => {
+    if (invalid.current.size) return setErrors([t("bad_json")]);
     setBusy(true);
     setErrors([]);
     try {
-      await api(`/x/pilot/pilots/${pilot.id}`, { method: "PUT", body: { name, layout } });
-      navigate(HOME, { replace: true });
+      await api(`/x/pilot/pilots/${pilot.id}`, { method: "PUT", body: { name, theme, layout } });
+      navigate(`${HOME}/${pilot.id}`, { replace: true });
     } catch (e) {
       setErrors([humanMessage(e)]);
       setBusy(false);
@@ -139,7 +129,7 @@ function Editor({ pilot }) {
     <FormPage
       title={pilot.name}
       crumbs={[{ label: "Pilot", to: HOME }]}
-      cancelTo={HOME}
+      cancelTo={`${HOME}/${pilot.id}`}
       busy={busy}
       errors={errors}
       onSubmit={save}
@@ -153,6 +143,7 @@ function Editor({ pilot }) {
           </Card>
           <Card title={t("layout")} collapseKey="pilot-layout" info={t("layout_hint")}>
             <Canvas
+              theme={theme}
               canvas={canvas}
               layout={layout}
               selected={selected}
@@ -178,6 +169,14 @@ function Editor({ pilot }) {
               }}
             />
           )}
+          {chosen && (
+            <ActionCard
+              element={chosen.element}
+              info={sameAction(pilot, chosen.element) ? pilot.actions[chosen.element.id] : undefined}
+              patch={(change) => patchAction(selected, change)}
+              onInvalid={onInvalid}
+            />
+          )}
           {drag.state &&
             dom.createPortal(
               <div className="xp-ghost" style={{ left: drag.state.x, top: drag.state.y }} aria-hidden>
@@ -189,8 +188,33 @@ function Editor({ pilot }) {
       }
     >
       <InputField label={t("name")} value={name} onChange={setName} required maxLength={80} />
+      <Themes value={theme} onPick={setTheme} />
       <ProgressIndicator active={busy} />
     </FormPage>
+  );
+}
+
+/** Opis zapisanej akcji pasuje tylko, dopóki wybór się nie zmienił. */
+function sameAction(pilot, element) {
+  const saved = L.findElement(pilot.layout, element.id)?.element.action;
+  const now = element.action;
+  return !!saved && !!now && ["type", "process_id", "server_id", "tool"].every((k) => saved[k] === now[k]);
+}
+
+function Themes({ value, onPick }) {
+  const t = useTexts();
+  return (
+    <div className="space-y-1">
+      <span className="text-sm text-muted">{t("theme")}</span>
+      <div role="radiogroup" aria-label={t("theme")} className="xp-wrap">
+        {L.THEMES.map((theme) => (
+          <button key={theme} type="button" role="radio" className="xp-value xp-theme" aria-checked={theme === value} onClick={() => onPick(theme)}>
+            <span className="xp-swatch" data-theme={theme} aria-hidden />
+            {t(`theme.${theme || "classic"}`)}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -230,14 +254,14 @@ const arrowKey = (e, keys) => {
 const VERTICAL = ["ArrowUp", "ArrowDown"];
 const HORIZONTAL = ["ArrowLeft", "ArrowRight"];
 
-function Canvas({ canvas, layout, selected, activeColumn, drag, onSelect, onColumn, onChange, onMove }) {
+function Canvas({ theme, canvas, layout, selected, activeColumn, drag, onSelect, onColumn, onChange, onMove }) {
   const t = useTexts();
   const { Button } = ui;
   const mark = drag.state?.mark;
   const carrying = drag.state && (drag.state.drag.kind === "new" || drag.state.drag.kind === "element");
   return (
     <>
-      <div ref={canvas} className="xp-remote xp-editing" role="group" aria-label={t("remote")}>
+      <div ref={canvas} className="xp-remote xp-editing" data-theme={theme} role="group" aria-label={t("remote")}>
         <span className="xp-led" aria-hidden />
         {layout.rows.map((row, r) => {
           const n = r + 1;
@@ -297,7 +321,7 @@ function Canvas({ canvas, layout, selected, activeColumn, drag, onSelect, onColu
                         <button
                           key={element.id}
                           type="button"
-                          className={`xp-key xp-drag${element.id === selected ? " xp-selected" : ""}`}
+                          className={`xp-key xp-drag${element.id === selected ? " xp-selected" : ""}${element.action ? " xp-bound" : ""}`}
                           data-element
                           data-id={element.id}
                           data-focus={element.id}

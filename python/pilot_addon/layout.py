@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """Układ pilota: wiersze, w wierszu od 1 do 6 kolumn, w kolumnie elementy. Sprawdzenie i normalizacja.
 
-``action`` elementu to miejsce na akcję (proces albo operacja MCP). Na razie zawsze ``None``.
+``action`` elementu to ``None`` albo jedno z trzech: start procesu (``process``), narzędzie serwera MCP ze stałymi
+argumentami (``mcp``) albo z poleceniem słownym (``mcp_prompt``). Tu sprawdzamy sam kształt, dostęp sprawdza ``actions``.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import string
 from typing import Any
@@ -14,6 +16,11 @@ MAX_ROWS = 30
 MAX_COLUMNS = 6
 MAX_COLUMN_ELEMENTS = 12
 MAX_LABEL = 24
+#: ile znaków JSON mogą mieć stałe wartości procesu albo argumenty narzędzia
+MAX_ARGUMENTS = 8000
+MAX_INPUT = 4000
+MAX_PROMPT = 1000
+THEMES = ("", "graphite", "ocean", "forest", "sunset")
 ID = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 
 #: rodzaj elementu → dozwolone wartości (``None``: element bez wartości)
@@ -79,14 +86,71 @@ def _node(value: Any, seen: set[str]) -> tuple[dict[str, Any], str]:
     return value, ident
 
 
+def _ref(action: dict[str, Any], key: str, message: str) -> str:
+    value = action.get(key)
+    if not isinstance(value, str) or not value or len(value) > 200 or "\x00" in value:
+        raise LayoutError(message)
+    return value
+
+
+def _values(value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise LayoutError("Argumenty akcji mają zły format.")
+    try:
+        text = json.dumps(value, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError, RecursionError):
+        raise LayoutError("Argumenty akcji mają zły format.") from None
+    if len(text) > MAX_ARGUMENTS or "\\u0000" in text:
+        raise LayoutError(f"Argumenty akcji mogą mieć najwyżej {MAX_ARGUMENTS} znaków.")
+    return value
+
+
+def _text(value: Any, limit: int, message: str) -> str:
+    if not isinstance(value, str) or len(value) > limit or "\x00" in value:
+        raise LayoutError(message)
+    return value.strip()
+
+
+def _action(value: Any) -> dict[str, Any] | None:
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise LayoutError("Akcja przycisku ma zły format.")
+    kind = value.get("type")
+    if kind == "process":
+        return {
+            "type": kind,
+            "process_id": _ref(value, "process_id", "Wybierz proces dla przycisku."),
+            "values": _values(value.get("values", {})),
+            "input": _text(
+                value.get("input", ""),
+                MAX_INPUT,
+                f"Tekst wejściowy może mieć najwyżej {MAX_INPUT} znaków.",
+            ),
+        }
+    if kind not in ("mcp", "mcp_prompt"):
+        raise LayoutError("Nieznany rodzaj akcji.")
+    out = {
+        "type": kind,
+        "server_id": _ref(value, "server_id", "Wybierz serwer MCP dla przycisku."),
+        "tool": _ref(value, "tool", "Wybierz narzędzie dla przycisku."),
+    }
+    if kind == "mcp":
+        out["arguments"] = _values(value.get("arguments", {}))
+    else:
+        message = f"Wpisz polecenie, najwyżej {MAX_PROMPT} znaków."
+        out["prompt"] = _text(value.get("prompt", ""), MAX_PROMPT, message)
+        if not out["prompt"]:
+            raise LayoutError(message)
+    return out
+
+
 def _element(value: Any, seen: set[str], used: set[tuple[str, str]]) -> dict[str, Any]:
     element, ident = _node(value, seen)
     kind = element.get("type")
     if not isinstance(kind, str) or kind not in VALUES:
         raise LayoutError("Nieznany rodzaj elementu.")
-    if element.get("action") is not None:
-        raise LayoutError("Przycisk nie może jeszcze mieć akcji.")
-    out: dict[str, Any] = {"id": ident, "type": kind, "action": None}
+    out: dict[str, Any] = {"id": ident, "type": kind, "action": _action(element.get("action"))}
     allowed = VALUES[kind]
     if allowed is not None:
         chosen = element.get("value")
@@ -142,5 +206,9 @@ def validate(layout: Any) -> dict[str, Any]:
     return {"rows": rows}
 
 
+def elements(layout: dict[str, Any]) -> list[dict[str, Any]]:
+    return [e for r in layout["rows"] for c in r["columns"] for e in c["elements"]]
+
+
 def count_elements(layout: dict[str, Any]) -> int:
-    return sum(len(c["elements"]) for r in layout["rows"] for c in r["columns"])
+    return len(elements(layout))

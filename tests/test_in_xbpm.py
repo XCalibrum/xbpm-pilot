@@ -40,9 +40,9 @@ SCOPES = (
 PASSWORD = "Atrapa-Testowa#3x9-test"  # noqa: S105
 ACCOUNTS = {
     "szef": ["administrator"],
-    "ola": ["executor"],
+    "ola": ["process_author"],
     "olek": ["executor"],
-    "ula": ["executor"],
+    "ula": ["process_author"],
 }
 
 
@@ -88,6 +88,7 @@ async def test_whole_flow(client: Any, container: Any, settings: Any, tmp_path: 
         "after": "/tasks",
         "nested": False,
         "icon": "remote",
+        "permission": "remote.view",
     }
     listed = (await client.get("/api/addons", headers=ola)).json()["installed"]
     assert [a["id"] for a in listed] == ["pilot"]
@@ -121,7 +122,7 @@ async def test_whole_flow(client: Any, container: Any, settings: Any, tmp_path: 
     # prywatny pilot: inni go nie widzą, administrator widzi i może zmienić
     assert (await client.get(base, headers=olek)).json()["items"] == []
     assert (await client.get(one, headers=olek)).status_code == 404
-    assert (await client.delete(one, headers=olek)).status_code == 404
+    assert (await client.delete(one, headers=olek)).status_code == 403
     assert (await client.get(one, headers=szef)).json()["editable"] is True
 
     # udostępnienie osobie i grupie oknem platformy
@@ -540,3 +541,35 @@ async def test_agent_manages_pilots(
         "builder.pilot.update",
         "builder.pilot.delete",
     }
+
+
+async def test_roles_decide_who_views_and_who_creates(
+    client: Any, container: Any, settings: Any, tmp_path: Path
+) -> None:
+    settings.data_dir = str(tmp_path / "var")
+    who = await people(client, container)
+    szef, ola, olek, _ula = (who[n]["headers"] for n in ACCOUNTS)
+    package = PACKAGE.read_bytes()
+    assert (
+        await client.post("/api/addons/upload", content=package, headers=szef)
+    ).status_code == 200
+    base = "/api/x/pilot/pilots"
+    pilot = (await client.post(base, json={"name": "Dom"}, headers=ola)).json()
+    share = f"/api/sharing/x.pilot.pilot/{pilot['id']}/users"
+    await client.put(share, json={"user_ids": [who["olek"]["id"]]}, headers=ola)
+
+    # wykonawca widzi udostępnionego pilota, ale niczego nie tworzy ani nie zmienia
+    assert [p["id"] for p in (await client.get(base, headers=olek)).json()["items"]] == [pilot["id"]]
+    assert (await client.post(base, json={"name": "Mój"}, headers=olek)).status_code == 403
+    assert (await client.get("/api/x/pilot/agents", headers=olek)).status_code == 403
+    assert (await client.delete(f"{base}/{pilot['id']}", headers=olek)).status_code == 403
+    head = await agent(client, container, who["olek"]["id"])
+    assert (await use(client, head, "list"))["total"] == 1
+    assert "uprawnie" in (await use(client, head, "create", name="Mój")).lower()
+
+    # bez uprawnienia do podglądu konto nie ma dostępu wcale
+    async with container.db.sessionmaker() as s:
+        user = await s.get(identity.User, who["olek"]["id"])
+        user.custom_permissions = True
+        await s.commit()
+    assert (await client.get(base, headers=olek)).status_code == 403

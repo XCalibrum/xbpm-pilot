@@ -5,13 +5,13 @@ dragging and share them with other people.
 
 Polski opis: [README.pl.md](README.pl.md).
 
-**Requires XBPM 0.5.6 or newer.**
+**Requires XBPM 0.5.7 or newer.**
 
 ## Install
 
 In XBPM open **Settings → Add-ons** and click **Install Pilot**. A server without access to GitHub: download
 `xbpm-pilot.zip` from [Releases](https://github.com/XCalibrum/xbpm-pilot/releases) and use **Install from a ZIP file**. Only a server
-administrator can install an add-on. **Pilot** appears in the System group of the menu, for every signed-in user.
+administrator can install an add-on. **Pilot** appears in the System group of the menu, for users with the remotes permission.
 
 ## Use
 
@@ -39,7 +39,7 @@ Do not type passwords, keys or tokens into arguments or instructions. They are s
 
 ## Run a remote
 
-Click a remote on the list. Only buttons with an action are active. Next to the remote (below it on a phone) you see
+Click a remote on the list. Only buttons with an action are active. Below the remote you see
 what each button runs and what happened after each press: the steps of a process run live, or the MCP call with its
 arguments and result. A remote takes the colours of the theme selected in XBPM, and animations respect the reduced motion setting of the system.
 
@@ -60,7 +60,9 @@ This needs an XBPM with agent tools of add-ons. In older versions the add-on wor
 
 ## Permissions
 
-Every signed-in user can create remotes. A remote is private until its owner shares it with users or groups, or makes it
+Roles in XBPM decide who sees **Pilot** in the menu and presses buttons (*Remotes: view and press*) and who creates and
+changes remotes (*Remotes: create and change*). By default every role that runs things can view, while process authors,
+agent authors, configurators and administrators can also create. A remote is private until its owner shares it with users or groups, or makes it
 public. Only the owner and administrators can change or delete it.
 
 A button always runs **with the rights of the person who presses it**. Sharing a remote gives no access to its

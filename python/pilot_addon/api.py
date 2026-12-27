@@ -57,13 +57,17 @@ def _limit(value: int) -> int:
 
 def create_router(host: Any) -> APIRouter:
     store = Store(host.data_dir)
+    #: kto widzi i naciska piloty, a kto je tworzy i zmienia (role w XBPM)
+    viewer, author = host.require("remote.view"), host.require("remote.manage")
     router = APIRouter()
 
     def editable(actor: Any, pilot: dict[str, Any]) -> bool:
-        return host.can_edit(actor, pilot["owner_id"])
+        return actor.can("remote.manage") and host.can_edit(actor, pilot["owner_id"])
 
     def visible(actor: Any, pilot: dict[str, Any]) -> bool:
-        return host.can_view(actor, pilot["id"], pilot["owner_id"], pilot["visibility"])
+        return actor.can("remote.view") and host.can_view(
+            actor, pilot["id"], pilot["owner_id"], pilot["visibility"]
+        )
 
     def public(
         actor: Any, pilot: dict[str, Any], *, layout: bool = False
@@ -107,27 +111,28 @@ def create_router(host: Any) -> APIRouter:
         return pilot
 
     def owned(actor: Any, pilot_id: str) -> dict[str, Any]:
+        actor.require("remote.manage")
         pilot = found(actor, pilot_id)
         if not editable(actor, pilot):
             raise Forbidden("Tego pilota zmienia tylko właściciel albo administrator.")
         return pilot
 
     @router.get("/pilots")
-    async def listing(actor: Any = Depends(host.current_user)) -> dict[str, Any]:
+    async def listing(actor: Any = Depends(viewer)) -> dict[str, Any]:
         return {"items": [public(actor, p) for p in store.all() if visible(actor, p)]}
 
     session = Depends(host.db_session)
 
     @router.post("/pilots", status_code=201)
     async def create(
-        body: NewPilot, actor: Any = Depends(host.current_user)
+        body: NewPilot, actor: Any = Depends(author)
     ) -> dict[str, Any]:
         pilot = store.create(actor.user_id, actor.display_name, _name(body.name))
         return {**public(actor, pilot, layout=True), "actions": {}}
 
     @router.get("/pilots/{pilot_id}")
     async def one(
-        pilot_id: str, actor: Any = Depends(host.current_user), s: Any = session
+        pilot_id: str, actor: Any = Depends(viewer), s: Any = session
     ) -> dict[str, Any]:
         return await opened(s, actor, found(actor, pilot_id))
 
@@ -158,7 +163,7 @@ def create_router(host: Any) -> APIRouter:
     async def save(
         pilot_id: str,
         body: Change,
-        actor: Any = Depends(host.current_user),
+        actor: Any = Depends(author),
         s: Any = session,
     ) -> dict[str, Any]:
         before = owned(actor, pilot_id)
@@ -172,7 +177,7 @@ def create_router(host: Any) -> APIRouter:
     async def press(
         pilot_id: str,
         body: Press,
-        actor: Any = Depends(host.current_user),
+        actor: Any = Depends(viewer),
         s: Any = session,
     ) -> dict[str, Any]:
         pilot = found(actor, pilot_id)
@@ -204,7 +209,7 @@ def create_router(host: Any) -> APIRouter:
         q: str = "",
         limit: int = 20,
         offset: int = 0,
-        actor: Any = Depends(host.current_user),
+        actor: Any = Depends(author),
         s: Any = session,
     ) -> dict[str, Any]:
         page = await host.processes(
@@ -217,7 +222,7 @@ def create_router(host: Any) -> APIRouter:
         q: str = "",
         limit: int = 20,
         offset: int = 0,
-        actor: Any = Depends(host.current_user),
+        actor: Any = Depends(author),
         s: Any = session,
     ) -> dict[str, Any]:
         page = await host.agents(
@@ -230,7 +235,7 @@ def create_router(host: Any) -> APIRouter:
         q: str = "",
         limit: int = 20,
         offset: int = 0,
-        actor: Any = Depends(host.current_user),
+        actor: Any = Depends(author),
         s: Any = session,
     ) -> dict[str, Any]:
         page = await host.mcp_servers(
@@ -245,7 +250,7 @@ def create_router(host: Any) -> APIRouter:
         name: str = "",
         limit: int = 20,
         offset: int = 0,
-        actor: Any = Depends(host.current_user),
+        actor: Any = Depends(author),
         s: Any = session,
     ) -> dict[str, Any]:
         server = await host.mcp_tools(s, actor, server_id)
@@ -267,7 +272,7 @@ def create_router(host: Any) -> APIRouter:
         return {"items": rows[start : start + _limit(limit)], "total": len(rows)}
 
     @router.delete("/pilots/{pilot_id}", status_code=204)
-    async def remove(pilot_id: str, actor: Any = Depends(host.current_user)) -> None:
+    async def remove(pilot_id: str, actor: Any = Depends(author)) -> None:
         owned(actor, pilot_id)
         store.delete(pilot_id)
 

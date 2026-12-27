@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+- Uprawnienia w rolach XBPM: osobno podgląd i naciskanie, osobno tworzenie i zmiany pilotów. Wymaga XBPM 0.5.7.
+- Widok pilota w jednej kolumnie: pilot na górze, pod nim naciśnięcia i opis przycisków.
+
 ## 0.1.0
 - List of remotes as tiles or a table, with search, the letter bar, pages and own views.
 - Editor: rows with 1 to 6 columns, a palette of elements, drag and drop with a mouse or a finger, moving with the keyboard.

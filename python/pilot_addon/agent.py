@@ -270,6 +270,7 @@ def agent_tools(host: Any, pilots: Pilots) -> dict[str, Any]:
 
     async def create(call: Any, args: dict[str, Any]) -> Any:
         name, layout = await write(call, None, args)
+        call.actor.require("remote.manage")
         pilot = store.create(call.actor.user_id, call.actor.display_name, name)
         return store_it(call, pilot["id"], name, layout)
 

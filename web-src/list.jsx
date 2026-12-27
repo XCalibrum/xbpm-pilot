@@ -3,7 +3,7 @@
 import { api, ApiError, humanMessage, t as host, ui, useCurrentUser } from "@xbpm/sdk";
 import { Gamepad2, Plus, SearchX } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { useTexts } from "./texts";
 
 export const HOME = "/addons/pilot";
@@ -21,7 +21,8 @@ export function PilotList() {
   const [size, setSize] = ui.usePageSize();
   const [sort, setSort] = ui.useListSort(HOME, SORTS, { key: "name", dir: "asc" });
   const saved = ui.useSavedViews(HOME);
-  const me = useCurrentUser().user?.id;
+  const { user, allows } = useCurrentUser();
+  const me = user?.id;
 
   const load = useCallback(async () => {
     try {
@@ -73,10 +74,12 @@ export function PilotList() {
     <Page
       title="Pilot"
       actions={
-        <LinkButton to={`${HOME}/new/pilot`} variant="primary">
-          <Plus size={14} aria-hidden />
-          {t("new")}
-        </LinkButton>
+        allows("remote.manage") && (
+          <LinkButton to={`${HOME}/new/pilot`} variant="primary">
+            <Plus size={14} aria-hidden />
+            {t("new")}
+          </LinkButton>
+        )
       }
     >
       {error && <Alert>{error}</Alert>}
@@ -158,6 +161,7 @@ export function CreatePage() {
   const t = useTexts();
   const navigate = useNavigate();
   const { FormPage, InputField, ProgressIndicator } = ui;
+  const { allows } = useCurrentUser();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState([]);
@@ -172,6 +176,7 @@ export function CreatePage() {
       setBusy(false);
     }
   };
+  if (!allows("remote.manage")) return <Navigate to={HOME} replace />;
   return (
     <FormPage title={t("new")} crumbs={[{ label: "Pilot", to: HOME }]} cancelTo={HOME} submitLabel={t("create")} busy={busy} errors={errors} onSubmit={create}>
       <InputField label={t("name")} value={name} onChange={setName} required maxLength={80} />

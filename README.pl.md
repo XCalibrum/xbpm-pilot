@@ -5,7 +5,7 @@ je innym.
 
 English: [README.md](README.md).
 
-**Wymaga XBPM 0.5.6 albo nowszego.**
+**Wymaga XBPM 0.5.7 albo nowszego.**
 
 ## Instalacja
 
@@ -40,7 +40,7 @@ Nie wpisuj w argumentach ani poleceniu haseł, kluczy i tokenów. Zapisują się
 
 ## Uruchamianie
 
-Kliknij pilota na liście. Działają tylko przyciski z akcją. Obok pilota (na telefonie pod nim) widać, co uruchamia każdy
+Kliknij pilota na liście. Działają tylko przyciski z akcją. Pod pilotem widać, co uruchamia każdy
 przycisk i co stało się po naciśnięciu: kroki procesu na żywo, przebieg agenta albo wywołanie MCP z argumentami i wynikiem.
 Pilot ma kolory motywu wybranego w XBPM, a animacje szanują systemowe ograniczenie
 ruchu.
@@ -62,7 +62,9 @@ Potrzebny jest XBPM z narzędziami agentów dla dodatków. W starszym dodatek dz
 
 ## Uprawnienia
 
-Piloty może tworzyć każdy zalogowany. Pilot jest prywatny, dopóki właściciel nie udostępni go osobom lub grupom albo nie
+Role w XBPM decydują, kto widzi **Pilot** w menu i naciska przyciski (*Piloty: podgląd i naciskanie*), a kto tworzy
+i zmienia piloty (*Piloty: tworzenie i zmiany*). Domyślnie podgląd mają wszystkie role, które coś uruchamiają, a tworzą
+autorzy procesów i agentów, konfigurator i administrator. Pilot jest prywatny, dopóki właściciel nie udostępni go osobom lub grupom albo nie
 uczyni publicznym. Zmienia i usuwa go tylko właściciel albo administrator.
 
 Przycisk zawsze działa **z prawami osoby, która go naciska**. Udostępnienie pilota nie daje dostępu do jego procesów ani

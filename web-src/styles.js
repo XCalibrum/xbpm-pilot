@@ -46,9 +46,7 @@ const CSS = `
 .xp-wrap{display:flex;flex-wrap:wrap;gap:.45rem}
 .xp-bound{position:relative}
 .xp-bound::before{content:"";position:absolute;top:.3rem;left:.35rem;width:.4rem;height:.4rem;border-radius:99px;background:rgb(var(--success))}
-.xp-stage{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;align-items:start;min-width:0}
-@media (min-width:1000px){.xp-stage{grid-template-columns:minmax(0,27rem) minmax(0,1fr)}
-  .xp-stage>.xp-remote{position:sticky;top:.5rem}}
+.xp-stage{display:flex;flex-direction:column;gap:1rem;min-width:0}
 .xp-run{position:relative;transition:transform .08s,box-shadow .08s,opacity .2s}
 .xp-run:disabled{opacity:.4;box-shadow:none}
 .xp-run:hover:not(:disabled){filter:brightness(1.07)}

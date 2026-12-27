@@ -8,9 +8,12 @@ import {
   ArrowUp,
   Bell,
   Camera,
+  CaseSensitive,
   Check,
+  CircleX,
   CornerDownLeft,
   Download,
+  Hash,
   Heart,
   Home,
   Lightbulb,
@@ -18,6 +21,8 @@ import {
   Mail,
   Mic,
   Minus,
+  MousePointerClick,
+  Move,
   Pause,
   Play,
   Plus,
@@ -27,6 +32,7 @@ import {
   Search,
   Space,
   Square,
+  SquareFunction,
   Star,
   Undo2,
   Upload,
@@ -60,6 +66,19 @@ export const ICONS = {
   volume: Volume2,
   mic: Mic,
   camera: Camera,
+};
+
+/** ikona rodzaju na palecie */
+export const KIND_ICONS = {
+  arrow: Move,
+  letter: CaseSensitive,
+  digit: Hash,
+  fn: SquareFunction,
+  space: Space,
+  tab: ArrowRightToLine,
+  enter: CornerDownLeft,
+  esc: CircleX,
+  button: MousePointerClick,
 };
 
 export const ARROWS = { up: ArrowUp, down: ArrowDown, left: ArrowLeft, right: ArrowRight };

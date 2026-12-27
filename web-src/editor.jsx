@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { ActionCard } from "./actions";
 import { useDrag } from "./dnd";
-import { ARROWS, ICONS, KeyFace, keyName } from "./keys";
+import { ARROWS, ICONS, KIND_ICONS, KeyFace, keyName } from "./keys";
 import * as L from "./layout";
 import { HOME } from "./list";
 import { useTexts } from "./texts";
@@ -225,6 +225,7 @@ function Palette({ layout, drag, onAdd }) {
       {L.KINDS.map((type) => {
         const free = L.available(layout, type);
         const name = t(`kind.${type}`);
+        const Icon = KIND_ICONS[type];
         return (
           <button
             key={type}
@@ -237,7 +238,7 @@ function Palette({ layout, drag, onAdd }) {
             onPointerDown={(e) => drag.start(e, { kind: "new", type, label: name })}
             onClick={() => !drag.dragged() && onAdd(type)}
           >
-            <Plus size={14} aria-hidden />
+            <Icon size={16} aria-hidden />
             {name}
           </button>
         );

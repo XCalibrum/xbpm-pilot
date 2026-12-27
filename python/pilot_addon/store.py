@@ -40,7 +40,6 @@ def _pilot(row: sqlite3.Row) -> dict[str, Any]:
 class Store:
     def __init__(self, folder: Path) -> None:
         self.path = folder / "pilots.db"
-        self._settings = folder / "settings.json"
         with self._db() as db:
             db.execute(SCHEMA)
             # identyfikatory sprzed zdań w adresach (bez myślników) dostają format reszty XBPM
@@ -106,18 +105,16 @@ class Store:
         self,
         pilot_id: str,
         name: str,
-        theme: str,
         layout: dict[str, Any],
         user_id: str,
         user_name: str,
     ) -> None:
         with self._db() as db:
             db.execute(
-                "UPDATE pilots SET name = ?, theme = ?, layout = ?, updated_at = ?,"
+                "UPDATE pilots SET name = ?, layout = ?, updated_at = ?,"
                 " updated_by_id = ?, updated_by = ? WHERE id = ?",
                 (
                     name,
-                    theme,
                     json.dumps(layout, ensure_ascii=False),
                     _now(),
                     user_id,
@@ -135,15 +132,3 @@ class Store:
     def delete(self, pilot_id: str) -> None:
         with self._db() as db:
             db.execute("DELETE FROM pilots WHERE id = ?", (pilot_id,))
-
-    def settings(self) -> dict[str, str]:
-        """Model dla poleceń słownych. Pusty ``runtime`` = „AI poola systemowego”."""
-        try:
-            saved = json.loads(self._settings.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            saved = {}
-        return {"runtime": saved.get("runtime", ""), "model": saved.get("model", "")}
-
-    def save_settings(self, runtime: str, model: str) -> None:
-        data = json.dumps({"runtime": runtime, "model": model})
-        self._settings.write_text(data, encoding="utf-8")

@@ -4,8 +4,6 @@
 export const MAX_ROWS = 30;
 export const MAX_COLUMNS = 6;
 export const MAX_COLUMN_ELEMENTS = 12;
-/** motywy pilota, kolory z tokenów aplikacji (pusty: klasyczny) */
-export const THEMES = ["", "graphite", "ocean", "forest", "sunset"];
 
 export const VALUES = {
   arrow: ["up", "down", "left", "right"],

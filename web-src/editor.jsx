@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Edytor pilota (podwidok z breadcrumbem): paleta, pilot i ustawienia zaznaczonego elementu. Zmiany zapisuje
- * przycisk „Zapisz”, jak w innych formularzach. Kto nie jest właścicielem, trafia do widoku pilota.
+ * Edytor pilota (podwidok z breadcrumbem): paleta i pilot, a ustawienia i akcja elementu to osobny podwidok,
+ * jak krok w procesie. Zmiany zapisuje przycisk „Zapisz”. Kto nie jest właścicielem, trafia do widoku pilota.
  */
 import { api, dom, humanMessage, ui } from "@xbpm/sdk";
-import { Columns3, GripHorizontal, GripVertical, Plus, Trash2 } from "lucide-react";
+import { Columns3, GripHorizontal, GripVertical, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { ActionCard } from "./actions";
@@ -41,31 +41,31 @@ export function PilotPage() {
 function Editor({ pilot }) {
   const t = useTexts();
   const navigate = useNavigate();
+  const { elementId } = useParams();
   const { Card, FormPage, InputField, ProgressIndicator } = ui;
+  /** pilot zapisany na serwerze: po zapisie z podwidoku elementu się zmienia */
+  const [saved, setSaved] = useState(pilot);
   const [name, setName] = useState(pilot.name);
   const [layout, setLayout] = useState(pilot.layout);
-  const [theme, setTheme] = useState(pilot.theme);
-  /** pola argumentów z niepoprawnym JSON-em: blokują zapis */
-  const invalid = useRef(new Set());
-  const [selected, setSelected] = useState(null);
   const [activeColumn, setActiveColumn] = useState(null);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState([]);
   const canvas = useRef(null);
   /** po ruchu klawiaturą element bywa rysowany od nowa: fokus wraca na niego */
   const focus = useRef(null);
+  const editUrl = `${HOME}/${pilot.id}/edit`;
 
   useEffect(() => {
     if (!focus.current) return;
     canvas.current?.querySelector(`[data-focus="${focus.current}"]`)?.focus();
     focus.current = null;
   }, [layout]);
+  useEffect(() => {
+    setErrors([]);
+    setBusy(false);
+  }, [elementId]);
 
-  const chosen = selected ? L.findElement(layout, selected) : null;
-  const select = (id) => {
-    setSelected(id);
-    setActiveColumn(L.findElement(layout, id)?.column.id ?? null);
-  };
+  const columnOf = (next, id) => L.findElement(next, id).column.id;
 
   /** Kliknięcie w palecie: do zaznaczonej kolumny, inaczej na koniec pilota. */
   const add = (type) => {
@@ -76,8 +76,7 @@ function Editor({ pilot }) {
     const next = column && column.elements.length < L.MAX_COLUMN_ELEMENTS ? L.placeElement(layout, element, column.id) : L.placeInNewRow(layout, element);
     if (next === layout) return;
     setLayout(next);
-    setSelected(element.id);
-    setActiveColumn(L.findElement(next, element.id).column.id);
+    setActiveColumn(columnOf(next, element.id));
   };
 
   const onDrop = (drag, target) => {
@@ -88,31 +87,18 @@ function Editor({ pilot }) {
     const next = target.type === "newrow" ? L.placeInNewRow(layout, element) : L.placeElement(layout, element, target.columnId, target.index);
     if (next === layout) return;
     setLayout(next);
-    setSelected(element.id);
-    setActiveColumn(L.findElement(next, element.id).column.id);
+    setActiveColumn(columnOf(next, element.id));
   };
   const drag = useDrag(canvas, onDrop);
 
-  const patchAction = (id, change) =>
-    setLayout((l) => {
-      const found = L.findElement(l, id);
-      if (!found) return l;
-      const action = change(found.element.action);
-      return action === found.element.action ? l : L.updateElement(l, id, { action });
-    });
-  const onInvalid = (field, bad) => {
-    if (field === null) invalid.current.clear();
-    else if (bad) invalid.current.add(field);
-    else invalid.current.delete(field);
-  };
-
-  const save = async () => {
-    if (invalid.current.size) return setErrors([t("bad_json")]);
+  const save = async (next, to) => {
     setBusy(true);
     setErrors([]);
     try {
-      await api(`/x/pilot/pilots/${pilot.id}`, { method: "PUT", body: { name, theme, layout } });
-      navigate(`${HOME}/${pilot.id}`, { replace: true });
+      const result = await api(`/x/pilot/pilots/${pilot.id}`, { method: "PUT", body: { name, layout: next } });
+      setSaved(result);
+      setLayout(result.layout);
+      navigate(to, { replace: true });
     } catch (e) {
       setErrors([humanMessage(e)]);
       setBusy(false);
@@ -125,17 +111,39 @@ function Editor({ pilot }) {
     setLayout(next);
   };
 
+  if (elementId) {
+    const found = L.findElement(layout, elementId);
+    if (!found) return <Navigate to={editUrl} replace />;
+    return (
+      <ElementPage
+        key={elementId}
+        saved={saved}
+        name={name}
+        element={found.element}
+        layout={layout}
+        busy={busy}
+        errors={errors}
+        onError={(message) => setErrors([message])}
+        onSave={(element) => save(L.updateElement(layout, elementId, element), editUrl)}
+        onDelete={() => {
+          setLayout(L.removeElement(layout, elementId));
+          navigate(editUrl, { replace: true });
+        }}
+      />
+    );
+  }
+
   return (
     <FormPage
-      title={pilot.name}
+      title={saved.name}
       crumbs={[{ label: "Pilot", to: HOME }]}
       cancelTo={`${HOME}/${pilot.id}`}
       busy={busy}
       errors={errors}
-      onSubmit={save}
+      onSubmit={() => save(layout, `${HOME}/${pilot.id}`)}
       cardTitle={t("general")}
       collapseKey="pilot-general"
-      audit={pilot}
+      audit={saved}
       below={
         <>
           <Card title={t("elements")} collapseKey="pilot-palette">
@@ -143,40 +151,16 @@ function Editor({ pilot }) {
           </Card>
           <Card title={t("layout")} collapseKey="pilot-layout" info={t("layout_hint")}>
             <Canvas
-              theme={theme}
               canvas={canvas}
               layout={layout}
-              selected={selected}
               activeColumn={activeColumn}
               drag={drag}
-              onSelect={select}
-              onColumn={(id) => {
-                setActiveColumn(id);
-                setSelected(null);
-              }}
+              onOpen={(id) => navigate(`${editUrl}/${id}`)}
+              onColumn={setActiveColumn}
               onChange={setLayout}
               onMove={move}
             />
           </Card>
-          {chosen && (
-            <ElementSettings
-              element={chosen.element}
-              layout={layout}
-              onChange={(patch) => setLayout(L.updateElement(layout, selected, patch))}
-              onDelete={() => {
-                setLayout(L.removeElement(layout, selected));
-                setSelected(null);
-              }}
-            />
-          )}
-          {chosen && (
-            <ActionCard
-              element={chosen.element}
-              info={sameAction(pilot, chosen.element) ? pilot.actions[chosen.element.id] : undefined}
-              patch={(change) => patchAction(selected, change)}
-              onInvalid={onInvalid}
-            />
-          )}
           {drag.state &&
             dom.createPortal(
               <div className="xp-ghost" style={{ left: drag.state.x, top: drag.state.y }} aria-hidden>
@@ -188,7 +172,51 @@ function Editor({ pilot }) {
       }
     >
       <InputField label={t("name")} value={name} onChange={setName} required maxLength={80} />
-      <Themes value={theme} onPick={setTheme} />
+      <ProgressIndicator active={busy} />
+    </FormPage>
+  );
+}
+
+/** Ustawienia i akcja jednego elementu. „Zapisz” zapisuje pilota z tym elementem, „Anuluj” porzuca jego zmiany. */
+function ElementPage({ saved, name, element, layout, busy, errors, onError, onSave, onDelete }) {
+  const t = useTexts();
+  const { Button, FormPage, ProgressIndicator } = ui;
+  const [draft, setDraft] = useState(element);
+  /** pola argumentów z niepoprawnym JSON-em: blokują zapis */
+  const invalid = useRef(new Set());
+  const editUrl = `${HOME}/${saved.id}/edit`;
+  const onInvalid = (field, bad) => {
+    if (field === null) invalid.current.clear();
+    else if (bad) invalid.current.add(field);
+    else invalid.current.delete(field);
+  };
+  const patchAction = (change) =>
+    setDraft((d) => {
+      const action = change(d.action);
+      return action === d.action ? d : { ...d, action };
+    });
+  return (
+    <FormPage
+      title={keyName(draft, t)}
+      crumbs={[
+        { label: "Pilot", to: HOME },
+        { label: name || saved.name, to: editUrl },
+      ]}
+      cancelTo={editUrl}
+      busy={busy}
+      errors={errors}
+      onSubmit={() => (invalid.current.size ? onError(t("bad_json")) : onSave(draft))}
+      extraActions={
+        <Button variant="ghost" onClick={onDelete}>
+          <Trash2 size={14} aria-hidden />
+          {t("delete_element")}
+        </Button>
+      }
+      cardTitle={t("element")}
+      collapseKey="pilot-element"
+      below={<ActionCard element={draft} info={sameAction(saved, draft) ? saved.actions[draft.id] : undefined} patch={patchAction} onInvalid={onInvalid} />}
+    >
+      <ElementSettings element={draft} layout={layout} onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))} />
       <ProgressIndicator active={busy} />
     </FormPage>
   );
@@ -198,24 +226,7 @@ function Editor({ pilot }) {
 function sameAction(pilot, element) {
   const saved = L.findElement(pilot.layout, element.id)?.element.action;
   const now = element.action;
-  return !!saved && !!now && ["type", "process_id", "server_id", "tool"].every((k) => saved[k] === now[k]);
-}
-
-function Themes({ value, onPick }) {
-  const t = useTexts();
-  return (
-    <div className="space-y-1">
-      <span className="text-sm text-muted">{t("theme")}</span>
-      <div role="radiogroup" aria-label={t("theme")} className="xp-wrap">
-        {L.THEMES.map((theme) => (
-          <button key={theme} type="button" role="radio" className="xp-value xp-theme" aria-checked={theme === value} onClick={() => onPick(theme)}>
-            <span className="xp-swatch" data-theme={theme} aria-hidden />
-            {t(`theme.${theme || "classic"}`)}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+  return !!saved && !!now && ["type", "process_id", "server_id", "tool", "agent_id"].every((k) => saved[k] === now[k]);
 }
 
 function Palette({ layout, drag, onAdd }) {
@@ -255,14 +266,14 @@ const arrowKey = (e, keys) => {
 const VERTICAL = ["ArrowUp", "ArrowDown"];
 const HORIZONTAL = ["ArrowLeft", "ArrowRight"];
 
-function Canvas({ theme, canvas, layout, selected, activeColumn, drag, onSelect, onColumn, onChange, onMove }) {
+function Canvas({ canvas, layout, activeColumn, drag, onOpen, onColumn, onChange, onMove }) {
   const t = useTexts();
   const { Button } = ui;
   const mark = drag.state?.mark;
   const carrying = drag.state && (drag.state.drag.kind === "new" || drag.state.drag.kind === "element");
   return (
     <>
-      <div ref={canvas} className="xp-remote xp-editing" data-theme={theme} role="group" aria-label={t("remote")}>
+      <div ref={canvas} className="xp-remote xp-editing" role="group" aria-label={t("remote")}>
         <span className="xp-led" aria-hidden />
         {layout.rows.map((row, r) => {
           const n = r + 1;
@@ -319,31 +330,33 @@ function Canvas({ theme, canvas, layout, selected, activeColumn, drag, onSelect,
                         </button>
                       </div>
                       {column.elements.map((element) => (
-                        <button
-                          key={element.id}
-                          type="button"
-                          className={`xp-key xp-drag${element.id === selected ? " xp-selected" : ""}${element.action ? " xp-bound" : ""}`}
-                          data-element
-                          data-id={element.id}
-                          data-focus={element.id}
-                          data-kind={element.type}
-                          aria-label={keyName(element, t)}
-                          title={keyName(element, t)}
-                          aria-pressed={element.id === selected}
-                          onPointerDown={(e) => drag.start(e, { kind: "element", id: element.id, label: keyName(element, t) })}
-                          onClick={() => !drag.dragged() && onSelect(element.id)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Delete") {
-                              e.preventDefault();
-                              onChange(L.removeElement(layout, element.id));
-                            } else if (arrowKey(e, [...VERTICAL, ...HORIZONTAL])) {
-                              onSelect(element.id);
-                              onMove(L.nudgeElement(layout, element.id, e.key), element.id);
-                            }
-                          }}
-                        >
-                          <KeyFace element={element} />
-                        </button>
+                        <div key={element.id} className="xp-slot">
+                          <button
+                            type="button"
+                            className={`xp-key xp-drag${element.action ? " xp-bound" : ""}`}
+                            data-element
+                            data-id={element.id}
+                            data-focus={element.id}
+                            data-kind={element.type}
+                            aria-label={keyName(element, t)}
+                            title={keyName(element, t)}
+                            onPointerDown={(e) => drag.start(e, { kind: "element", id: element.id, label: keyName(element, t) })}
+                            onClick={() => !drag.dragged() && onOpen(element.id)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Delete") {
+                                e.preventDefault();
+                                onChange(L.removeElement(layout, element.id));
+                              } else if (arrowKey(e, [...VERTICAL, ...HORIZONTAL])) {
+                                onMove(L.nudgeElement(layout, element.id, e.key), element.id);
+                              }
+                            }}
+                          >
+                            <KeyFace element={element} />
+                          </button>
+                          <button type="button" className="xp-remove" aria-label={`${t("delete_element")}: ${keyName(element, t)}`} title={t("delete_element")} onClick={() => onChange(L.removeElement(layout, element.id))}>
+                            <X size={12} aria-hidden />
+                          </button>
+                        </div>
                       ))}
                     </div>
                   );
@@ -395,16 +408,10 @@ function Values({ label, options, value, disabled, onPick }) {
   );
 }
 
-function ElementSettings({ element, layout, onChange, onDelete }) {
+function ElementSettings({ element, layout, onChange }) {
   const t = useTexts();
-  const { Button, Card, InputField } = ui;
+  const { InputField } = ui;
   const { type, value } = element;
-  const card = useRef(null);
-  // karta leży pod pilotem: po zaznaczeniu pokazujemy, że się pojawiła
-  // w klamrach: nowe przeglądarki zwracają stąd obietnicę, a React wziąłby ją za funkcję sprzątającą
-  useEffect(() => {
-    card.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
-  }, [element.id]);
   const options = L.VALUES[type]?.map((v) => {
     if (type === "arrow") {
       const Icon = ARROWS[v];
@@ -416,22 +423,16 @@ function ElementSettings({ element, layout, onChange, onDelete }) {
   const icons = [{ value: "", name: t("no_icon"), face: "Aa" }].concat(
     Object.entries(ICONS).map(([key, Icon]) => ({ value: key, name: t(`icon.${key}`), face: <Icon size={18} aria-hidden /> })),
   );
+  if (!options && type !== "button") return <p className="text-sm font-medium">{keyName(element, t)}</p>;
   return (
-    <div ref={card}>
-      <Card title={t("element")} summary={keyName(element, t)} collapseKey="pilot-element">
-        <p className="text-sm font-medium">{keyName(element, t)}</p>
-        {options && <Values label={t("value")} options={options} value={value} disabled={L.taken(layout, type, element.id)} onPick={(v) => onChange({ value: v })} />}
-        {type === "button" && (
-          <>
-            <InputField label={t("label")} value={element.label} onChange={(label) => onChange({ label })} maxLength={24} />
-            <Values label={t("icon")} options={icons} value={element.icon} onPick={(icon) => onChange({ icon })} />
-          </>
-        )}
-        <Button onClick={onDelete}>
-          <Trash2 size={14} aria-hidden />
-          {t("delete_element")}
-        </Button>
-      </Card>
-    </div>
+    <>
+      {options && <Values label={t("value")} options={options} value={value} disabled={L.taken(layout, type, element.id)} onPick={(v) => onChange({ value: v })} />}
+      {type === "button" && (
+        <>
+          <InputField label={t("label")} value={element.label} onChange={(label) => onChange({ label })} maxLength={24} />
+          <Values label={t("icon")} options={icons} value={element.icon} onPick={(icon) => onChange({ icon })} />
+        </>
+      )}
+    </>
   );
 }

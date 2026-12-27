@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-/** Akcja przycisku w edytorze: proces z wartościami startu albo narzędzie MCP (stałe argumenty lub polecenie). */
+/** Akcja przycisku: proces z wartościami startu, narzędzie MCP ze stałymi argumentami albo agent z poleceniem. */
 import { api, humanMessage, panels, ui } from "@xbpm/sdk";
 import { useEffect, useState } from "react";
 import { SchemaForm } from "./schema";
 import { useTexts } from "./texts";
 
 const PROCESSES = { path: "/x/pilot/processes", toItem: (r) => ({ id: r.id, label: r.name }) };
+const AGENTS = { path: "/x/pilot/agents", toItem: (r) => ({ id: r.id, label: r.name }) };
 const SERVERS = { path: "/x/pilot/servers", toItem: (r) => ({ id: r.id, label: r.name }) };
 
-/** `patch(fn)` zmienia akcję zaznaczonego elementu (funkcją, bo formularz procesu dosyła wartości po wczytaniu). */
+/** `patch(fn)` zmienia akcję elementu (funkcją, bo formularz procesu dosyła wartości po wczytaniu). */
 export function ActionCard({ element, info, patch, onInvalid }) {
   const t = useTexts();
   const { Alert, Card, Segmented } = ui;
@@ -18,10 +19,8 @@ export function ActionCard({ element, info, patch, onInvalid }) {
     onInvalid(null, false);
     if (next === "none") return patch(() => null);
     if (next === "process") return patch(() => ({ type: "process", process_id: "", values: {}, input: "" }));
-    patch((a) => {
-      const server = a?.server_id ? { server_id: a.server_id, tool: a.tool } : { server_id: "", tool: "" };
-      return next === "mcp" ? { type: "mcp", ...server, arguments: {} } : { type: "mcp_prompt", ...server, prompt: "" };
-    });
+    if (next === "agent") return patch(() => ({ type: "agent", agent_id: "", prompt: "" }));
+    patch(() => ({ type: "mcp", server_id: "", tool: "", arguments: {} }));
   };
   return (
     <Card title={t("action")} collapseKey="pilot-action" info={t("action_hint")}>
@@ -30,10 +29,11 @@ export function ActionCard({ element, info, patch, onInvalid }) {
         label={t("action")}
         value={kind}
         onChange={pick}
-        options={["none", "process", "mcp", "mcp_prompt"].map((v) => ({ value: v, label: t(`action.${v}`) }))}
+        options={["none", "process", "mcp", "agent"].map((v) => ({ value: v, label: t(`action.${v}`) }))}
       />
       {kind === "process" && <ProcessAction key={element.id} action={action} info={info} patch={patch} />}
-      {(kind === "mcp" || kind === "mcp_prompt") && <ToolAction key={element.id} action={action} info={info} patch={patch} onInvalid={onInvalid} />}
+      {kind === "mcp" && <ToolAction key={element.id} action={action} info={info} patch={patch} onInvalid={onInvalid} />}
+      {kind === "agent" && <AgentAction key={element.id} action={action} info={info} patch={patch} />}
     </Card>
   );
 }
@@ -66,6 +66,26 @@ function ProcessAction({ action, info, patch }) {
   );
 }
 
+function AgentAction({ action, info, patch }) {
+  const t = useTexts();
+  const { Alert, PickerChoiceField, TextArea } = ui;
+  return (
+    <>
+      <PickerChoiceField
+        modalOnly
+        label={t("agent")}
+        noneLabel={t("pick_agent")}
+        source={AGENTS}
+        value={action.agent_id || null}
+        currentLabel={info?.target}
+        onChange={(agent_id) => patch((a) => (a.agent_id === agent_id ? a : { ...a, agent_id }))}
+        empty={<Alert>{t("no_agent")}</Alert>}
+      />
+      <TextArea label={t("prompt")} rows={6} value={action.prompt} onChange={(prompt) => patch((a) => (a?.type === "agent" && a.prompt !== prompt ? { ...a, prompt } : a))} />
+    </>
+  );
+}
+
 function ToolAction({ action, info, patch, onInvalid }) {
   const t = useTexts();
   const { Alert, InfoTip, PickerChoiceField, TextArea } = ui;
@@ -85,7 +105,7 @@ function ToolAction({ action, info, patch, onInvalid }) {
         onChange={(next) => {
           if (next === server) return;
           onInvalid(null, false);
-          patch((a) => ({ ...a, server_id: next, tool: "", ...(a.type === "mcp" ? { arguments: {} } : {}) }));
+          patch((a) => ({ ...a, server_id: next, tool: "", arguments: {} }));
         }}
         empty={<Alert>{t("no_server")}</Alert>}
       />
@@ -101,7 +121,7 @@ function ToolAction({ action, info, patch, onInvalid }) {
           onChange={(next) => {
             if (next === tool) return;
             onInvalid(null, false);
-            patch((a) => ({ ...a, tool: next, ...(a.type === "mcp" ? { arguments: {} } : {}) }));
+            patch((a) => ({ ...a, tool: next, arguments: {} }));
           }}
           empty={<Alert>{t("no_tools")}</Alert>}
         />
@@ -109,14 +129,10 @@ function ToolAction({ action, info, patch, onInvalid }) {
       {server && tool && (
         <>
           <div className="flex items-center gap-1 text-sm font-medium">
-            {t(action.type === "mcp" ? "arguments" : "prompt")}
+            {t("arguments")}
             <InfoTip text={t("secrets_hint")} />
           </div>
-          {action.type === "mcp" ? (
-            <Arguments key={`${server}/${tool}`} server={server} tool={tool} values={action.arguments} onChange={(args) => patch((a) => ({ ...a, arguments: args }))} onInvalid={onInvalid} />
-          ) : (
-            <TextArea mono label={t("prompt_label")} rows={3} value={action.prompt} onChange={(prompt) => patch((a) => ({ ...a, prompt }))} />
-          )}
+          <Arguments key={`${server}/${tool}`} server={server} tool={tool} values={action.arguments} onChange={(args) => patch((a) => ({ ...a, arguments: args }))} onInvalid={onInvalid} />
         </>
       )}
     </>

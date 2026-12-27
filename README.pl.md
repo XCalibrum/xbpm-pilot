@@ -19,32 +19,29 @@ instaluje tylko administrator serwera. **Pilot** pojawia się w grupie System w 
    elementy.
 3. Elementy: strzałki, litery od A do Z, cyfry od 0 do 9, F1 do F12, spacja, Tab, Enter, Esc i własny przycisk z
    napisem i ikoną. Kierunek strzałki i literę można użyć w pilocie raz.
-4. Wiersze i kolumny przeciągasz za uchwyty, elementy bezpośrednio. Z klawiatury strzałki przesuwają zaznaczony element,
-   kolumnę albo wiersz, a Delete usuwa element.
+4. Wiersze i kolumny przeciągasz za uchwyty, elementy bezpośrednio. Z klawiatury strzałki przesuwają element,
+   kolumnę albo wiersz, a Delete usuwa element. Krzyżyk na elemencie go usuwa.
 5. Kliknij **Zapisz**.
 
 Lista ma kafelki i tabelę, szukanie, pasek liter, strony i własne widoki.
 
 ## Akcje
 
-W edytorze zaznacz przycisk i wybierz jego akcję:
+W edytorze kliknij element na pilocie. Jego ustawienia otwierają się na osobnej stronie i tam wybierasz akcję:
 
 - **Proces**: opublikowany proces startuje z zapisanymi wartościami i tekstem wejściowym. Bez AI.
 - **Narzędzie MCP**: jedno narzędzie ze stałymi argumentami, wpisanymi w formularz zbudowany ze schematu narzędzia.
   Bez AI.
-- **Polecenie dla AI**: piszesz, co ma zrobić narzędzie. Model układa tylko obiekt argumentów (dostaje Twoje polecenie
-  oraz nazwę, opis i schemat narzędzia, żadnych narzędzi), XBPM sprawdza, że odpowiedź jest obiektem JSON z polami ze
-  schematu, i sam woła narzędzie.
-
-Model ustawia administrator serwera w **Ustawienia → Dodatki → Pilot**. Domyślnie to AI poola systemowego.
+- **Polecenie dla AI**: wybierasz agenta i piszesz polecenie. Naciśnięcie uruchamia przebieg tego agenta z jego skillami
+  i narzędziami jako osoba, która nacisnęła, a widok pilota pokazuje, co agent robi.
 
 Nie wpisuj w argumentach ani poleceniu haseł, kluczy i tokenów. Zapisują się w pilocie.
 
 ## Uruchamianie
 
 Kliknij pilota na liście. Działają tylko przyciski z akcją. Obok pilota (na telefonie pod nim) widać, co uruchamia każdy
-przycisk i co stało się po naciśnięciu: kroki procesu na żywo albo wywołanie MCP z argumentami i wynikiem. Pilot ma motyw
-(Klasyczny, Grafit, Ocean, Las, Zachód) zgodny z jasnym i ciemnym wyglądem, a animacje szanują systemowe ograniczenie
+przycisk i co stało się po naciśnięciu: kroki procesu na żywo, przebieg agenta albo wywołanie MCP z argumentami i wynikiem.
+Pilot ma kolory motywu wybranego w XBPM, a animacje szanują systemowe ograniczenie
 ruchu.
 
 ## Agenci

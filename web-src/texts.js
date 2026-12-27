@@ -20,7 +20,7 @@ const PL = {
   layout: "Układ",
   element: "Element",
   layout_hint:
-    "Przeciągnij element z palety na pilota. Kliknięcie w palecie dodaje go do zaznaczonej kolumny. Z klawiatury: strzałki przesuwają zaznaczony element, kolumnę albo wiersz, a Delete usuwa element.",
+    "Przeciągnij element z palety na pilota. Kliknięcie w palecie dodaje go do zaznaczonej kolumny. Kliknięcie elementu na pilocie otwiera jego ustawienia. Z klawiatury: strzałki przesuwają element, kolumnę albo wiersz, a Delete usuwa element.",
   add_row: "Dodaj wiersz",
   add_column: "Dodaj kolumnę",
   delete_row: "Usuń wiersz {n}",
@@ -80,19 +80,16 @@ const PL = {
   "icon.camera": "Aparat",
   filters: "Filtry",
   edit: "Edytuj",
-  theme: "Motyw",
-  "theme.classic": "Klasyczny",
-  "theme.graphite": "Grafit",
-  "theme.ocean": "Ocean",
-  "theme.forest": "Las",
-  "theme.sunset": "Zachód",
   action: "Akcja",
   action_hint:
-    "Przycisk uruchamia się z prawami osoby, która go naciska. Kto nie ma dostępu do procesu albo serwera, widzi go jako nieaktywny.",
+    "Przycisk uruchamia się z prawami osoby, która go naciska. Kto nie ma dostępu do procesu, agenta albo serwera, widzi go jako nieaktywny.",
   "action.none": "Brak",
   "action.process": "Proces",
   "action.mcp": "Narzędzie MCP",
-  "action.mcp_prompt": "Polecenie dla AI",
+  "action.agent": "Polecenie dla AI",
+  agent: "Agent",
+  pick_agent: "Wybierz agenta",
+  no_agent: "Nie masz agentów, których możesz uruchomić.",
   process: "Proces",
   pick_process: "Wybierz proces",
   no_process: "Nie masz procesów gotowych do uruchomienia.",
@@ -105,7 +102,6 @@ const PL = {
   no_tools: "Ten serwer nie ma narzędzi.",
   arguments: "Argumenty",
   prompt: "Polecenie",
-  prompt_label: "Co ma zrobić narzędzie",
   secrets_hint:
     "Nie wpisuj tu haseł, kluczy ani tokenów. Te wartości zapisują się w pilocie i widzą je osoby, które mogą uruchomić przycisk. Do logowania służą Poświadczenia.",
   no_arguments: "To narzędzie nie przyjmuje argumentów.",
@@ -130,12 +126,6 @@ const PL = {
   "status.error": "Błąd",
   result: "Wynik",
   empty_result: "(pusty wynik)",
-  model: "Model dla poleceń przycisków",
-  model_hint:
-    "Używany tylko przez przyciski z poleceniem dla AI: układa argumenty narzędzia, a narzędzie woła XBPM. Procesy i stałe argumenty działają bez modelu.",
-  model_runtime: "Wykonawca",
-  model_system: "AI poola systemowego",
-  model_name: "Model",
 };
 
 const EN = {
@@ -157,7 +147,7 @@ const EN = {
   layout: "Layout",
   element: "Element",
   layout_hint:
-    "Drag an element from the palette onto the remote. A click in the palette adds it to the selected column. With the keyboard: arrows move the selected element, column or row, and Delete removes an element.",
+    "Drag an element from the palette onto the remote. A click in the palette adds it to the selected column. A click on an element on the remote opens its settings. With the keyboard: arrows move the element, column or row, and Delete removes an element.",
   add_row: "Add row",
   add_column: "Add column",
   delete_row: "Delete row {n}",
@@ -217,19 +207,16 @@ const EN = {
   "icon.camera": "Camera",
   filters: "Filters",
   edit: "Edit",
-  theme: "Theme",
-  "theme.classic": "Classic",
-  "theme.graphite": "Graphite",
-  "theme.ocean": "Ocean",
-  "theme.forest": "Forest",
-  "theme.sunset": "Sunset",
   action: "Action",
   action_hint:
-    "A button runs with the rights of the person who presses it. Someone without access to the process or the server sees it as inactive.",
+    "A button runs with the rights of the person who presses it. Someone without access to the process, the agent or the server sees it as inactive.",
   "action.none": "None",
   "action.process": "Process",
   "action.mcp": "MCP tool",
-  "action.mcp_prompt": "Instruction for AI",
+  "action.agent": "Instruction for AI",
+  agent: "Agent",
+  pick_agent: "Choose an agent",
+  no_agent: "You have no agents you can run.",
   process: "Process",
   pick_process: "Choose a process",
   no_process: "You have no processes ready to run.",
@@ -242,7 +229,6 @@ const EN = {
   no_tools: "This server has no tools.",
   arguments: "Arguments",
   prompt: "Instruction",
-  prompt_label: "What the tool should do",
   secrets_hint:
     "Do not type passwords, keys or tokens here. These values are saved in the remote and visible to people who can run the button. Use Credentials for signing in.",
   no_arguments: "This tool takes no arguments.",
@@ -267,12 +253,6 @@ const EN = {
   "status.error": "Error",
   result: "Result",
   empty_result: "(empty result)",
-  model: "Model for button instructions",
-  model_hint:
-    "Used only by buttons with an instruction for AI: it builds the tool arguments and XBPM calls the tool. Processes and fixed arguments work without a model.",
-  model_runtime: "Executor",
-  model_system: "System pool AI",
-  model_name: "Model",
 };
 
 export function useTexts() {

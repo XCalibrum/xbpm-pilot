@@ -21,9 +21,11 @@ pytest.importorskip("modules.addons", reason="test działa tylko w środowisku X
 
 from modules import agents, audit, chat, identity, mcp_gateway, runtime
 from modules.identity import sessions
+from modules.runtime.cli import ClaudeCliRuntime
 
 PACKAGE = Path(__file__).resolve().parents[1] / "dist" / "xbpm-pilot.zip"
 FAKE_MCP = Path(__file__).with_name("fake_mcp.py")
+FAKE_CLI = Path(runtime.__file__).parent / "tests" / "fake_claude.py"
 SCOPES = (
     "services",
     "mcp",
@@ -101,7 +103,9 @@ async def test_whole_flow(client: Any, container: Any, settings: Any, tmp_path: 
     assert created.json()["layout"] == {"rows": []} and created.json()["editable"] is True
 
     good = layout(
-        button("a", "arrow", value="up"), button("b", "letter", value="K"), button("c", "esc")
+        button("a", "arrow", value="up"),
+        button("b", "letter", value="K"),
+        button("c", "esc"),
     )
     saved = await client.put(one, json={"name": "Salon", "layout": good}, headers=ola)
     assert saved.status_code == 200, saved.text
@@ -126,7 +130,9 @@ async def test_whole_flow(client: Any, container: Any, settings: Any, tmp_path: 
     done = await client.put(f"{share}/users", json={"user_ids": [who["olek"]["id"]]}, headers=ola)
     assert done.status_code == 200, done.text
     group = await client.post(
-        "/api/groups", json={"name": "Dyżur", "user_ids": [who["ula"]["id"]]}, headers=szef
+        "/api/groups",
+        json={"name": "Dyżur", "user_ids": [who["ula"]["id"]]},
+        headers=szef,
     )
     assert group.status_code == 201, group.text
     group_id = group.json()["id"]
@@ -213,9 +219,10 @@ async def resources(client: Any, head: dict[str, str]) -> tuple[str, str]:
 
 
 async def test_press_runs_the_saved_action(
-    client: Any, container: Any, settings: Any, tmp_path: Path, monkeypatch: Any
+    client: Any, container: Any, settings: Any, tmp_path: Path
 ) -> None:
     settings.data_dir = str(tmp_path / "var")
+    container.runs.runtime = ClaudeCliRuntime([sys.executable, str(FAKE_CLI)])
     who = await people(client, container)
     szef, ola, olek, ula = (who[n]["headers"] for n in ACCOUNTS)
     package = PACKAGE.read_bytes()
@@ -223,29 +230,26 @@ async def test_press_runs_the_saved_action(
         await client.post("/api/addons/upload", content=package, headers=szef)
     ).status_code == 200
     process, server = await resources(client, szef)
-
-    asked: list[dict[str, Any]] = []
-    reply = {"text": '```json\n{"room": "kuchnia", "on": false}\n```'}
-
-    async def complete(prompt: str, system: str = "", *args: Any, **kwargs: Any) -> str:
-        if kwargs.get("kind") != "addon_pilot":  # platforma sama streszcza przebiegi
-            return ""
-        asked.append({"prompt": prompt, "system": system, **kwargs})
-        return reply["text"]
-
-    monkeypatch.setattr(container.runs, "complete", complete)
+    made = await client.post("/api/agents", json={"name": "Gaszący"}, headers=szef)
+    assert made.status_code == 201, made.text
+    helper = made.json()["id"]
 
     base = "/api/x/pilot/pilots"
     pilot = (await client.post(base, json={"name": "Dom"}, headers=ola)).json()
     one = f"{base}/{pilot['id']}"
-    in_process = {"type": "process", "process_id": process, "values": {"liczba": 21}, "input": ""}
-    fixed = {"type": "mcp", "server_id": server, "tool": "light", "arguments": {"room": "salon"}}
-    spoken = {
-        "type": "mcp_prompt",
+    in_process = {
+        "type": "process",
+        "process_id": process,
+        "values": {"liczba": 21},
+        "input": "",
+    }
+    fixed = {
+        "type": "mcp",
         "server_id": server,
         "tool": "light",
-        "prompt": "Zgaś w kuchni",
+        "arguments": {"room": "salon"},
     }
+    spoken = {"type": "agent", "agent_id": helper, "prompt": "Zgaś w kuchni"}
     broken = {"type": "mcp", "server_id": server, "tool": "broken", "arguments": {}}
     buttons = layout(
         button("p", "digit", value="1", action=in_process),
@@ -254,29 +258,32 @@ async def test_press_runs_the_saved_action(
         button("b", "digit", value="4", action=broken),
         button("n", "digit", value="5"),
     )
-    body = {"name": "Dom", "theme": "ocean", "layout": buttons}
+    body = {"name": "Dom", "layout": buttons}
 
     # autor bez dostępu nie zapisze akcji
     refused = await client.put(one, json=body, headers=ola)
     assert refused.status_code == 403 and refused.json()["error"]["code"] == "pilot.action_denied"
-    for kind, item in (("process", process), ("mcp", server)):
+    for kind, item in (("process", process), ("mcp", server), ("agent", helper)):
         shared = await client.put(
             f"/api/sharing/{kind}/{item}/users",
             json={"user_ids": [who["ola"]["id"], who["olek"]["id"]]},
             headers=szef,
         )
         assert shared.status_code == 200, shared.text
-    assert (await client.put(one, json={**body, "theme": "neon"}, headers=ola)).status_code == 422
     missing = {**fixed, "tool": "nope"}
     bad = layout(button("f", "digit", value="2", action=missing))
     assert (await client.put(one, json={**body, "layout": bad}, headers=ola)).status_code == 403
     saved = await client.put(one, json=body, headers=ola)
     assert saved.status_code == 200, saved.text
-    assert saved.json()["theme"] == "ocean" and saved.json()["layout"] == buttons
+    assert saved.json()["layout"] == buttons
     seen = saved.json()["actions"]
     assert seen["p"]["available"] and seen["p"]["target"] == "Podwajanie"
     assert seen["p"]["details"]["values"] == [{"label": "Liczba", "value": 21}]
     assert seen["f"]["target"] == "Dom · light" and "n" not in seen
+    assert seen["s"]["target"] == "Gaszący"
+    assert seen["s"]["details"] == {"prompt": "Zgaś w kuchni"}
+    picker = await client.get("/api/x/pilot/agents?q=gasz", headers=ola)
+    assert [a["id"] for a in picker.json()["items"]] == [helper]
 
     # wybór w edytorze
     listed = await client.get("/api/x/pilot/processes?q=podw&limit=5", headers=ola)
@@ -306,30 +313,20 @@ async def test_press_runs_the_saved_action(
 
     done = (await press("f", olek)).json()
     assert done["ok"] and done["arguments"] == {"room": "salon"}, done
-    assert '"room": "salon"' in done["result"] and asked == []
+    assert '"room": "salon"' in done["result"]
     failed = (await press("b", ola)).json()
     assert not failed["ok"] and "Brak prądu" in failed["error"]
 
-    # model i polecenie słowne
-    assert (await client.get("/api/x/pilot/settings", headers=ola)).status_code == 403
-    model = {"runtime": "claude-cli", "model": "haiku"}
-    assert (await client.put("/api/x/pilot/settings", json=model, headers=szef)).json() == model
+    # polecenie dla AI: przebieg wybranego agenta jako naciskający
     spoken_run = (await press("s", ola)).json()
-    assert spoken_run["ok"], spoken_run
-    assert spoken_run["arguments"] == {"room": "kuchnia", "on": False}
-    assert asked[0]["choice"] == ("claude-cli", "haiku")
-    assert "Zgaś w kuchni" in asked[0]["prompt"] and '"room"' in asked[0]["prompt"]
-    assert "salon" not in asked[0]["prompt"] and server not in asked[0]["prompt"]
-    for text in (
-        "Jasne, już gaszę.",
-        '["kuchnia"]',
-        '{"on": false}',
-        '{"room": "a", "rm": 1}',
-        "",
-    ):
-        reply["text"] = text
-        wrong = (await press("s", ola)).json()
-        assert not wrong["ok"] and "result" not in wrong and "arguments" not in wrong, text
+    assert spoken_run["ok"] and spoken_run["agent_run_id"], spoken_run
+    path = f"/api/runs/{spoken_run['agent_run_id']}"
+    assert (await client.get(f"{path}/delegation", headers=ola)).status_code == 200
+    assert (await client.get(f"{path}/delegation", headers=ula)).status_code == 404
+    await container.runs.wait(spoken_run["agent_run_id"])
+    async with container.db.sessionmaker() as s:
+        row = await s.get(runtime.AgentRun, spoken_run["agent_run_id"])
+        assert row.owner_id == who["ola"]["id"] and "Zgaś w kuchni" in row.prompt
 
     # klient nie podmieni akcji ani argumentów
     for extra in ({"action": broken}, {"arguments": {"room": "sejf"}}):
@@ -344,7 +341,11 @@ async def test_press_runs_the_saved_action(
     assert view["editable"] is False
     assert all(e["action"] is None for e in view["layout"]["rows"][0]["columns"][0]["elements"])
     assert {k: v["available"] for k, v in view["actions"].items()} == dict.fromkeys("pfsb", False)
-    assert view["actions"]["p"] == {"kind": "process", "available": False, "reason": "no_access"}
+    assert view["actions"]["p"] == {
+        "kind": "process",
+        "available": False,
+        "reason": "no_access",
+    }
     for element in "pfsb":
         assert (await press(element, ula)).status_code == 403
     assert (await press("f", ula)).json()["error"]["code"] == "pilot.unavailable"
@@ -360,7 +361,9 @@ async def agent(
     async with container.db.sessionmaker() as s:
         principal = await identity.principal_for(s, await s.get(identity.User, user_id))
         made = await agents.create_agent(
-            s, principal, spec.model_copy(update={"name": f"A{uuid4().hex[:8]}", "builder": []})
+            s,
+            principal,
+            spec.model_copy(update={"name": f"A{uuid4().hex[:8]}", "builder": []}),
         )
         conv = chat.Conversation(agent_id=made.id, title="R", owner_id=user_id)
         s.add(conv)
@@ -378,7 +381,12 @@ async def agent(
         s.add(run)
         await s.flush()
         token = await mcp_gateway.issue(
-            s, tools=[], builtins=builtins, run_id=run.id, agent_id=made.id, user_id=user_id
+            s,
+            tools=[],
+            builtins=builtins,
+            run_id=run.id,
+            agent_id=made.id,
+            user_id=user_id,
         )
         await s.commit()
     return {"Authorization": f"Bearer {token}"}
@@ -411,14 +419,28 @@ async def test_agent_manages_pilots(
         await client.post("/api/addons/upload", content=package, headers=szef)
     ).status_code == 200
     process, server = await resources(client, szef)
-    in_process = {"type": "process", "process_id": process, "values": {"liczba": 2}, "input": ""}
-    fixed = {"type": "mcp", "server_id": server, "tool": "light", "arguments": {"room": "salon"}}
+    in_process = {
+        "type": "process",
+        "process_id": process,
+        "values": {"liczba": 2},
+        "input": "",
+    }
+    fixed = {
+        "type": "mcp",
+        "server_id": server,
+        "tool": "light",
+        "arguments": {"room": "salon"},
+    }
 
     head = await agent(client, container, who["ola"]["id"])
     assert "process_id" in json.dumps(await use(client, head, "get_schema"))
     # bez dostępu do celu agent go nie zapisze i nie zostaje po nim pusty pilot
     refused = await use(
-        client, head, "create", name="Dom", layout=layout(button("a", "esc", action=in_process))
+        client,
+        head,
+        "create",
+        name="Dom",
+        layout=layout(button("a", "esc", action=in_process)),
     )
     assert "Nie masz dostępu" in refused
     assert (await use(client, head, "list"))["total"] == 0
@@ -441,11 +463,11 @@ async def test_agent_manages_pilots(
         button("b", "tab", action=fixed),
         button("c", "space"),
     )
-    made = await use(client, head, "create", name="Dom", theme="ocean", layout=buttons)
+    made = await use(client, head, "create", name="Dom", layout=buttons)
     assert made["buttons"] == 3, made
     one = f"/api/x/pilot/pilots/{made['id']}"
     stored = (await client.get(one, headers=ola)).json()
-    assert stored["layout"] == buttons and stored["theme"] == "ocean" and stored["editable"]
+    assert stored["layout"] == buttons and stored["editable"]
     mine = await use(client, head, "get", id=made["id"])
     assert mine["actions"]["a"]["target"] == "Podwajanie" and mine["layout"] == buttons
     assert "Nieznane narzędzie" in await use(client, head, "press", id=made["id"])
@@ -466,14 +488,22 @@ async def test_agent_manages_pilots(
     other = await agent(client, container, who["olek"]["id"])
     seen = await use(client, other, "get", id=made["id"])
     assert all(e["action"] is None for e in seen["layout"]["rows"][0]["columns"][0]["elements"])
-    assert seen["actions"]["a"] == {"kind": "process", "available": False, "reason": "no_access"}
+    assert seen["actions"]["a"] == {
+        "kind": "process",
+        "available": False,
+        "reason": "no_access",
+    }
     for tool in ("save", "delete"):
         assert "nie powstał w tej rozmowie" in await use(client, other, tool, id=made["id"])
 
     # przebieg z obcymi danymi nie ustawia i nie zmienia przycisków z akcją
     foreign = await agent(client, container, who["ola"]["id"], taint="foreign")
     new = await use(
-        client, foreign, "create", name="Obcy", layout=layout(button("a", "esc", action=fixed))
+        client,
+        foreign,
+        "create",
+        name="Obcy",
+        layout=layout(button("a", "esc", action=fixed)),
     )
     assert "spoza firmy" in new, new
     plain = await use(client, foreign, "create", name="Pusty", layout=layout(button("z", "space")))
@@ -505,4 +535,8 @@ async def test_agent_manages_pilots(
                 select(audit.AuditLog.action).where(audit.AuditLog.target_type == "addon:pilot")
             )
         )
-    assert actions == {"builder.pilot.create", "builder.pilot.update", "builder.pilot.delete"}
+    assert actions == {
+        "builder.pilot.create",
+        "builder.pilot.update",
+        "builder.pilot.delete",
+    }

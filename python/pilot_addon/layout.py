@@ -2,7 +2,7 @@
 """Układ pilota: wiersze, w wierszu od 1 do 6 kolumn, w kolumnie elementy. Sprawdzenie i normalizacja.
 
 ``action`` elementu to ``None`` albo jedno z trzech: start procesu (``process``), narzędzie serwera MCP ze stałymi
-argumentami (``mcp``) albo z poleceniem słownym (``mcp_prompt``). Tu sprawdzamy sam kształt, dostęp sprawdza ``actions``.
+argumentami (``mcp``) albo agentem z poleceniem (``agent``). Tu sprawdzamy sam kształt, dostęp sprawdza ``actions``.
 """
 
 from __future__ import annotations
@@ -19,8 +19,7 @@ MAX_LABEL = 24
 #: ile znaków JSON mogą mieć stałe wartości procesu albo argumenty narzędzia
 MAX_ARGUMENTS = 8000
 MAX_INPUT = 4000
-MAX_PROMPT = 1000
-THEMES = ("", "graphite", "ocean", "forest", "sunset")
+MAX_PROMPT = 4000
 ID = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 
 #: rodzaj elementu → dozwolone wartości (``None``: element bez wartości)
@@ -128,21 +127,24 @@ def _action(value: Any) -> dict[str, Any] | None:
                 f"Tekst wejściowy może mieć najwyżej {MAX_INPUT} znaków.",
             ),
         }
-    if kind not in ("mcp", "mcp_prompt"):
+    if kind == "agent":
+        message = f"Wpisz polecenie, najwyżej {MAX_PROMPT} znaków."
+        prompt = _text(value.get("prompt", ""), MAX_PROMPT, message)
+        if not prompt:
+            raise LayoutError(message)
+        return {
+            "type": kind,
+            "agent_id": _ref(value, "agent_id", "Wybierz agenta dla przycisku."),
+            "prompt": prompt,
+        }
+    if kind != "mcp":
         raise LayoutError("Nieznany rodzaj akcji.")
-    out = {
+    return {
         "type": kind,
         "server_id": _ref(value, "server_id", "Wybierz serwer MCP dla przycisku."),
         "tool": _ref(value, "tool", "Wybierz narzędzie dla przycisku."),
+        "arguments": _values(value.get("arguments", {})),
     }
-    if kind == "mcp":
-        out["arguments"] = _values(value.get("arguments", {}))
-    else:
-        message = f"Wpisz polecenie, najwyżej {MAX_PROMPT} znaków."
-        out["prompt"] = _text(value.get("prompt", ""), MAX_PROMPT, message)
-        if not out["prompt"]:
-            raise LayoutError(message)
-    return out
 
 
 def _element(value: Any, seen: set[str], used: set[tuple[str, str]]) -> dict[str, Any]:

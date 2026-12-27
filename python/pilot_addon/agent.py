@@ -26,7 +26,6 @@ from pilot_addon.layout import (
     MAX_LABEL,
     MAX_PROMPT,
     MAX_ROWS,
-    THEMES,
     UNIQUE,
     VALUES,
     elements,
@@ -48,7 +47,6 @@ class Pilots:
     found: Callable[[Any, str], dict[str, Any]]
     owned: Callable[[Any, str], dict[str, Any]]
     checked: Callable[..., Any]
-    themed: Callable[[str], str]
     named: Callable[[str], str]
 
 
@@ -160,7 +158,6 @@ def schema() -> dict[str, Any]:
         ],
         "element_types": {k: list(v) if v else None for k, v in VALUES.items()},
         "icons": [i for i in ICONS if i],
-        "themes": list(THEMES),
         "actions": {
             "process": {
                 "type": "process",
@@ -169,11 +166,10 @@ def schema() -> dict[str, Any]:
                 "input": "tekst",
             },
             "mcp": {"type": "mcp", "server_id": "id", "tool": "nazwa", "arguments": {}},
-            "mcp_prompt": {
-                "type": "mcp_prompt",
-                "server_id": "id",
-                "tool": "nazwa",
-                "prompt": f"polecenie słowne, do {MAX_PROMPT} znaków",
+            "agent": {
+                "type": "agent",
+                "agent_id": "id",
+                "prompt": f"polecenie dla agenta, do {MAX_PROMPT} znaków",
             },
         },
     }
@@ -229,6 +225,8 @@ def agent_tools(host: Any, pilots: Pilots) -> dict[str, Any]:
                     "error": "Brak dostępu."
                 }
             return await host.processes(s, actor, q=needle, limit=limit, offset=offset)
+        if kind == "agent":
+            return await host.agents(s, actor, q=needle, limit=limit, offset=offset)
         if kind == "server":
             return await host.mcp_servers(
                 s, actor, q=needle, limit=limit, offset=offset
@@ -243,29 +241,26 @@ def agent_tools(host: Any, pilots: Pilots) -> dict[str, Any]:
                 if needle.lower() in f"{t['name']} {t.get('description') or ''}".lower()
             ]
             return {"items": rows[offset : offset + limit], "total": len(rows)}
-        raise _bad("Pole „kind” to process, server albo tool.")
+        raise _bad("Pole „kind” to process, agent, server albo tool.")
 
     async def write(
         call: Any, pilot: dict[str, Any] | None, args: dict[str, Any]
-    ) -> tuple[str, str, dict[str, Any]]:
-        """Nazwa, motyw i układ po wszystkich sprawdzeniach, zanim cokolwiek się zapisze."""
+    ) -> tuple[str, dict[str, Any]]:
+        """Nazwa i układ po wszystkich sprawdzeniach, zanim cokolwiek się zapisze."""
         name = pilots.named(_text(args, "name", pilot["name"] if pilot else ""))
-        theme = pilots.themed(_text(args, "theme", pilot["theme"] if pilot else ""))
         before = pilot["layout"] if pilot else {"rows": []}
         raw = args.get("layout")
         if raw is None:
-            return name, theme, before
+            return name, before
         layout = await pilots.checked(
             call.session, call.actor, before, keep_actions(raw, before)
         )
         _ensure_trusted(call.foreign, before, layout)
-        return name, theme, layout
+        return name, layout
 
-    def store_it(
-        call: Any, pilot_id: str, name: str, theme: str, layout: dict[str, Any]
-    ) -> Any:
+    def store_it(call: Any, pilot_id: str, name: str, layout: dict[str, Any]) -> Any:
         actor = call.actor
-        store.save(pilot_id, name, theme, layout, actor.user_id, actor.display_name)
+        store.save(pilot_id, name, layout, actor.user_id, actor.display_name)
         return {
             "id": pilot_id,
             "name": name,
@@ -274,9 +269,9 @@ def agent_tools(host: Any, pilots: Pilots) -> dict[str, Any]:
         }
 
     async def create(call: Any, args: dict[str, Any]) -> Any:
-        name, theme, layout = await write(call, None, args)
+        name, layout = await write(call, None, args)
         pilot = store.create(call.actor.user_id, call.actor.display_name, name)
-        return store_it(call, pilot["id"], name, theme, layout)
+        return store_it(call, pilot["id"], name, layout)
 
     async def update(call: Any, args: dict[str, Any]) -> Any:
         pilot = pilots.owned(call.actor, _text(args, "id"))
@@ -292,7 +287,6 @@ def agent_tools(host: Any, pilots: Pilots) -> dict[str, Any]:
     ident = {"id": {**text, "description": "id pilota"}}
     body = {
         "name": text,
-        "theme": {**text, "enum": list(THEMES)},
         "layout": {
             "type": "object",
             "description": "układ, opis daje builder_pilot_get_schema",

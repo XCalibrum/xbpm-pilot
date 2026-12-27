@@ -20,22 +20,19 @@ administrator can install an add-on. **Pilot** appears in the System group of th
 3. Elements: arrows, letters A to Z, digits 0 to 9, F1 to F12, space, Tab, Enter, Esc and your own button with a label
    and an icon. An arrow direction and a letter can be used once on a remote.
 4. Drag rows and columns by their grips, and elements directly. With the keyboard, arrows move the focused element,
-   column or row and Delete removes an element.
+   column or row and Delete removes an element. The cross on an element removes it.
 5. Click **Save**.
 
 The list has tiles and a table, search, the letter bar, pages and your own list views.
 
 ## Actions
 
-In the editor select a button and choose its action:
+In the editor click an element on the remote. Its settings open on their own page, where you choose its action:
 
 - **Process**: the published process starts with the values and the input text you saved. No AI is used.
 - **MCP tool**: one tool is called with fixed arguments, filled in a form built from the tool schema. No AI is used.
-- **Instruction for AI**: you write what the tool should do. The model only builds the arguments object (it gets your
-  instruction and the name, description and schema of the tool, and no tools), XBPM checks that the answer is a JSON
-  object with fields from the schema and calls the tool itself.
-
-The model is set in **Settings → Add-ons → Pilot** (server administrator). By default it is the system pool AI.
+- **Instruction for AI**: you choose an agent and write the instruction. A press starts a run of that agent with its
+  skills and tools, as the person who pressed, and the run view shows what the agent does.
 
 Do not type passwords, keys or tokens into arguments or instructions. They are saved in the remote.
 
@@ -43,8 +40,7 @@ Do not type passwords, keys or tokens into arguments or instructions. They are s
 
 Click a remote on the list. Only buttons with an action are active. Next to the remote (below it on a phone) you see
 what each button runs and what happened after each press: the steps of a process run live, or the MCP call with its
-arguments and result. A remote has a theme (Classic, Graphite, Ocean, Forest, Sunset) that follows the light and dark
-mode, and animations respect the reduced motion setting of the system.
+arguments and result. A remote takes the colours of the theme selected in XBPM, and animations respect the reduced motion setting of the system.
 
 ## Agents
 
@@ -67,8 +63,8 @@ Every signed-in user can create remotes. A remote is private until its owner sha
 public. Only the owner and administrators can change or delete it.
 
 A button always runs **with the rights of the person who presses it**. Sharing a remote gives no access to its
-processes or MCP servers: without that access the button is inactive. Because someone else can set up a button that you
-press with your rights, the run view shows the real process or server and tool of every button, whatever its label
+processes, agents or MCP servers: without that access the button is inactive. Because someone else can set up a button that you
+press with your rights, the run view shows the real process, agent with its instruction, or server and tool of every button, whatever its label
 says. Saving a new or changed action requires that the author can run it. If a button changes while you look at the
 remote, the press is refused until you see the new target.
 

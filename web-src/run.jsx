@@ -99,7 +99,7 @@ function Stage({ pilot, reload }) {
   const working = Object.values(states).includes("working");
   return (
     <div className="xp-stage">
-      <div className="xp-remote" data-theme={pilot.theme} data-working={working || undefined} role="group" aria-label={t("remote")}>
+      <div className="xp-remote" data-working={working || undefined} role="group" aria-label={t("remote")}>
         <span className="xp-led" aria-hidden />
         {pilot.layout.rows.map((row) => (
           <div key={row.id} className="xp-columns">
@@ -160,7 +160,7 @@ const shown = (value) => (typeof value === "object" && value !== null ? JSON.str
 function Details({ kind, details }) {
   const t = useTexts();
   if (!details) return null;
-  if (kind === "mcp_prompt") return <p className="xp-pre">{details.prompt}</p>;
+  if (kind === "agent") return <p className="xp-pre">{details.prompt}</p>;
   if (kind === "mcp") return <Pairs pairs={Object.entries(details.arguments)} />;
   const pairs = details.values.map((v) => [v.label, v.value]);
   if (details.input) pairs.push([t("input_text"), details.input]);
@@ -238,20 +238,20 @@ function Entry({ entry }) {
   const { element, info, result, at } = entry;
   const status = !result ? "working" : result.ok ? "ok" : "error";
   const args = result?.arguments ?? (info.kind === "mcp" ? info.details.arguments : null);
-  const RunActivity = panels.RunActivity;
+  const { RunActivity, AgentActivity } = panels;
   return (
     <li className="xp-entry" data-state={status}>
       <div className="flex items-center gap-2">
         <Face element={element} />
         <p className="min-w-0 flex-1 break-words text-sm font-medium">{result?.target || info.target}</p>
         <span className="shrink-0 text-right text-xs text-muted">
-          {t(status === "ok" && info.kind === "process" ? "status.started" : `status.${status}`)}
+          {t(status === "ok" && (info.kind === "process" || info.kind === "agent") ? "status.started" : `status.${status}`)}
           <br />
           {at.toLocaleTimeString(locale)}
         </span>
       </div>
       {info.kind === "process" && <Details kind="process" details={info.details} />}
-      {info.kind === "mcp_prompt" && <Details kind="mcp_prompt" details={info.details} />}
+      {info.kind === "agent" && <Details kind="agent" details={info.details} />}
       {info.kind !== "process" && args && Object.keys(args).length > 0 && (
         <>
           <p className="text-xs font-medium text-muted">{t("arguments")}</p>
@@ -260,6 +260,7 @@ function Entry({ entry }) {
       )}
       {!result && <ProgressIndicator active />}
       {result?.run_id && <RunActivity runId={result.run_id} />}
+      {result?.agent_run_id && (AgentActivity ? <AgentActivity runId={result.agent_run_id} /> : <Alert>{t("old_platform")}</Alert>)}
       {result?.result !== undefined && (
         <>
           <p className="text-xs font-medium text-muted">{t("result")}</p>

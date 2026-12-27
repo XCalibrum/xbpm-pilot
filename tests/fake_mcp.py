@@ -14,11 +14,19 @@ TOOLS = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "room": {"type": "string", "title": "Pokój", "description": "Nazwa pokoju"},
+                "room": {
+                    "type": "string",
+                    "title": "Pokój",
+                    "description": "Nazwa pokoju",
+                },
                 "on": {"type": "boolean", "title": "Włączone"},
                 "level": {"type": "integer", "title": "Jasność"},
                 "mode": {"type": "string", "title": "Tryb", "enum": ["dzień", "noc"]},
-                "tags": {"type": "array", "title": "Etykiety", "items": {"type": "string"}},
+                "tags": {
+                    "type": "array",
+                    "title": "Etykiety",
+                    "items": {"type": "string"},
+                },
             },
             "required": ["room"],
         },
@@ -33,12 +41,19 @@ TOOLS = [
 
 def answer(method: str, params: dict) -> dict:
     if method == "initialize":
-        return {"protocolVersion": "2024-11-05", "capabilities": {}, "serverInfo": {"name": "fake"}}
+        return {
+            "protocolVersion": "2024-11-05",
+            "capabilities": {},
+            "serverInfo": {"name": "fake"},
+        }
     if method == "tools/list":
         return {"tools": TOOLS}
     if method == "tools/call":
         if params.get("name") == "broken":
-            return {"content": [{"type": "text", "text": "Brak prądu."}], "isError": True}
+            return {
+                "content": [{"type": "text", "text": "Brak prądu."}],
+                "isError": True,
+            }
         time.sleep(float(sys.argv[1]) if len(sys.argv) > 1 else 0)  # próby: widać „w toku”
         text = json.dumps(params.get("arguments"), ensure_ascii=False, sort_keys=True)
         return {"content": [{"type": "text", "text": f"Światło ustawione: {text}"}]}
@@ -53,7 +68,10 @@ def main() -> None:
         if "id" not in message:
             continue
         result = answer(message["method"], message.get("params") or {})
-        print(json.dumps({"jsonrpc": "2.0", "id": message["id"], "result": result}), flush=True)
+        print(
+            json.dumps({"jsonrpc": "2.0", "id": message["id"], "result": result}),
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

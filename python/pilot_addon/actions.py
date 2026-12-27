@@ -70,7 +70,9 @@ class Actions:
                 reason = "no_access"
             else:
                 target = process["name"]
-                if not process["startable"]:
+                if process.get("blocked"):
+                    reason = process["blocked"]
+                elif not process["startable"]:
                     reason = "not_ready"
         elif kind == "agent":
             agent = await self.agent(action["agent_id"])
@@ -78,6 +80,7 @@ class Actions:
                 reason = "no_access"
             else:
                 target = agent["name"]
+                reason = agent.get("blocked")
         else:
             server = await self.server(action["server_id"])
             if server is None:

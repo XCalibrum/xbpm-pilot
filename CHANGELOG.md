@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+- Remotes in XBPM Desktop and in the browser app: pick a remote, press buttons and follow what happens. Needs an XBPM
+  with client routes for add-ons. With an older XBPM the add-on works as before, only in the browser.
+- From an app a button follows the same rules as the rest of the app: a process has to be available in that app
+  ("Available in"), an agent needs "Available in the app", and the administrator's switches apply.
+
 ## 0.1.1
 - Uprawnienia w rolach XBPM: osobno podgląd i naciskanie, osobno tworzenie i zmiany pilotów. Wymaga XBPM 0.5.7.
 - Widok pilota w jednej kolumnie: pilot na górze, pod nim naciśnięcia i opis przycisków.

@@ -51,13 +51,17 @@ def button(ident: str, kind: str, **extra: Any) -> dict[str, Any]:
 
 
 def layout(*elements: dict[str, Any]) -> dict[str, Any]:
-    return {"rows": [{"id": "r1", "columns": [{"id": "c1", "elements": list(elements)}]}]}
+    return {
+        "rows": [{"id": "r1", "columns": [{"id": "c1", "elements": list(elements)}]}]
+    }
 
 
 async def people(client: Any, container: Any) -> dict[str, dict[str, Any]]:
     async with container.db.sessionmaker() as s:
         for username, roles in ACCOUNTS.items():
-            user = await identity.service.create_user(s, username, username.title(), roles)
+            user = await identity.service.create_user(
+                s, username, username.title(), roles
+            )
             await sessions.set_password(s, user, PASSWORD)
         await s.commit()
     container.settings.auth_enabled = True
@@ -72,7 +76,9 @@ async def people(client: Any, container: Any) -> dict[str, dict[str, Any]]:
     return out
 
 
-async def test_whole_flow(client: Any, container: Any, settings: Any, tmp_path: Path) -> None:
+async def test_whole_flow(
+    client: Any, container: Any, settings: Any, tmp_path: Path
+) -> None:
     settings.data_dir = str(tmp_path / "var")
     who = await people(client, container)
     szef, ola, olek, ula = (who[n]["headers"] for n in ACCOUNTS)
@@ -97,11 +103,15 @@ async def test_whole_flow(client: Any, container: Any, settings: Any, tmp_path: 
 
     base = "/api/x/pilot/pilots"
     assert (await client.get(base)).status_code == 401
-    assert (await client.post(base, json={"name": "  "}, headers=ola)).status_code == 422
+    assert (
+        await client.post(base, json={"name": "  "}, headers=ola)
+    ).status_code == 422
     created = await client.post(base, json={"name": "Salon"}, headers=ola)
     assert created.status_code == 201, created.text
     one = f"{base}/{created.json()['id']}"
-    assert created.json()["layout"] == {"rows": []} and created.json()["editable"] is True
+    assert (
+        created.json()["layout"] == {"rows": []} and created.json()["editable"] is True
+    )
 
     good = layout(
         button("a", "arrow", value="up"),
@@ -115,7 +125,9 @@ async def test_whole_flow(client: Any, container: Any, settings: Any, tmp_path: 
         layout(button("a", "arrow", value="up"), button("b", "arrow", value="up")),
         layout(button("a", "letter", value="K"), button("b", "letter", value="K")),
     ):
-        refused = await client.put(one, json={"name": "Salon", "layout": twice}, headers=ola)
+        refused = await client.put(
+            one, json={"name": "Salon", "layout": twice}, headers=ola
+        )
         assert refused.status_code == 422 and "już na pilocie" in refused.text
     assert (await client.get(one, headers=ola)).json()["layout"] == good
 
@@ -128,7 +140,9 @@ async def test_whole_flow(client: Any, container: Any, settings: Any, tmp_path: 
     # udostępnienie osobie i grupie oknem platformy
     share = f"/api/sharing/x.pilot.pilot/{created.json()['id']}"
     assert (await client.get(share, headers=olek)).status_code == 404
-    done = await client.put(f"{share}/users", json={"user_ids": [who["olek"]["id"]]}, headers=ola)
+    done = await client.put(
+        f"{share}/users", json={"user_ids": [who["olek"]["id"]]}, headers=ola
+    )
     assert done.status_code == 200, done.text
     group = await client.post(
         "/api/groups",
@@ -137,7 +151,9 @@ async def test_whole_flow(client: Any, container: Any, settings: Any, tmp_path: 
     )
     assert group.status_code == 201, group.text
     group_id = group.json()["id"]
-    done = await client.put(f"{share}/groups", json={"group_ids": [group_id]}, headers=ola)
+    done = await client.put(
+        f"{share}/groups", json={"group_ids": [group_id]}, headers=ola
+    )
     assert done.status_code == 200, done.text
 
     for head in (olek, ula):
@@ -156,9 +172,13 @@ async def test_whole_flow(client: Any, container: Any, settings: Any, tmp_path: 
     await client.put(f"{share}/users", json={"user_ids": []}, headers=ola)
     await client.put(f"{share}/groups", json={"group_ids": []}, headers=ola)
     assert (await client.get(one, headers=olek)).status_code == 404
-    public = await client.put(f"{share}/visibility", json={"visibility": "public"}, headers=ola)
+    public = await client.put(
+        f"{share}/visibility", json={"visibility": "public"}, headers=ola
+    )
     assert public.status_code == 200, public.text
-    assert [p["name"] for p in (await client.get(base, headers=olek)).json()["items"]] == ["Salon"]
+    assert [
+        p["name"] for p in (await client.get(base, headers=olek)).json()["items"]
+    ] == ["Salon"]
 
     # dane przetrwają usunięcie i ponowną instalację
     assert (await client.delete("/api/addons/pilot", headers=szef)).status_code == 204
@@ -175,7 +195,11 @@ SCRIPT = """def main(data):
 """
 PROCESS = {
     "name": "Podwajanie",
-    "inputs": {"sections": [{"fields": [{"key": "liczba", "label": "Liczba", "type": "number"}]}]},
+    "inputs": {
+        "sections": [
+            {"fields": [{"key": "liczba", "label": "Liczba", "type": "number"}]}
+        ]
+    },
     "start": "licz",
     "pools": [{"id": "system", "system": True}],
     "steps": [
@@ -195,12 +219,16 @@ PROCESS = {
 
 async def resources(client: Any, head: dict[str, str]) -> tuple[str, str]:
     """Proces bez AI i udawany serwer MCP, oba prywatne administratora."""
-    made = await client.post("/api/processes", json={"name": "Podwajanie"}, headers=head)
+    made = await client.post(
+        "/api/processes", json={"name": "Podwajanie"}, headers=head
+    )
     assert made.status_code == 201, made.text
     process = made.json()["id"]
     saved = await client.put(f"/api/processes/{process}", json=PROCESS, headers=head)
     assert saved.status_code == 200 and saved.json()["ready"], saved.text
-    published = await client.post(f"/api/processes/{process}/publish", json={}, headers=head)
+    published = await client.post(
+        f"/api/processes/{process}/publish", json={}, headers=head
+    )
     assert published.status_code == 200, published.text
     server = await client.post(
         "/api/mcp/servers",
@@ -263,7 +291,10 @@ async def test_press_runs_the_saved_action(
 
     # autor bez dostępu nie zapisze akcji
     refused = await client.put(one, json=body, headers=ola)
-    assert refused.status_code == 403 and refused.json()["error"]["code"] == "pilot.action_denied"
+    assert (
+        refused.status_code == 403
+        and refused.json()["error"]["code"] == "pilot.action_denied"
+    )
     for kind, item in (("process", process), ("mcp", server), ("agent", helper)):
         shared = await client.put(
             f"/api/sharing/{kind}/{item}/users",
@@ -273,7 +304,9 @@ async def test_press_runs_the_saved_action(
         assert shared.status_code == 200, shared.text
     missing = {**fixed, "tool": "nope"}
     bad = layout(button("f", "digit", value="2", action=missing))
-    assert (await client.put(one, json={**body, "layout": bad}, headers=ola)).status_code == 403
+    assert (
+        await client.put(one, json={**body, "layout": bad}, headers=ola)
+    ).status_code == 403
     saved = await client.put(one, json=body, headers=ola)
     assert saved.status_code == 200, saved.text
     assert saved.json()["layout"] == buttons
@@ -305,12 +338,19 @@ async def test_press_runs_the_saved_action(
         if head is olek:
             share = f"/api/sharing/x.pilot.pilot/{pilot['id']}/users"
             ids = [who["olek"]["id"], who["ula"]["id"]]
-            assert (await client.put(share, json={"user_ids": ids}, headers=ola)).status_code == 200
+            assert (
+                await client.put(share, json={"user_ids": ids}, headers=ola)
+            ).status_code == 200
         ran = (await press("p", head, seen=seen["p"]["key"])).json()
         assert ran["ok"], ran
         await container.engine.wait(ran["run_id"])
-        run = (await client.get(f"/api/process-runs/{ran['run_id']}", headers=head)).json()
-        assert run["status"] == "succeeded" and run["steps"][0]["output"] == "Podwojone: 42.0"
+        run = (
+            await client.get(f"/api/process-runs/{ran['run_id']}", headers=head)
+        ).json()
+        assert (
+            run["status"] == "succeeded"
+            and run["steps"][0]["output"] == "Podwojone: 42.0"
+        )
 
     done = (await press("f", olek)).json()
     assert done["ok"] and done["arguments"] == {"room": "salon"}, done
@@ -335,13 +375,20 @@ async def test_press_runs_the_saved_action(
     assert (await press("n", ola)).status_code == 422
     assert (await press("zzz", ola)).status_code == 422
     changed = await press("f", ola, seen=seen["p"]["key"])
-    assert changed.status_code == 409 and changed.json()["error"]["code"] == "pilot.changed"
+    assert (
+        changed.status_code == 409
+        and changed.json()["error"]["code"] == "pilot.changed"
+    )
 
     # widzi pilota, ale nie ma dostępu do tego, co uruchamia
     view = (await client.get(one, headers=ula)).json()
     assert view["editable"] is False
-    assert all(e["action"] is None for e in view["layout"]["rows"][0]["columns"][0]["elements"])
-    assert {k: v["available"] for k, v in view["actions"].items()} == dict.fromkeys("pfsb", False)
+    assert all(
+        e["action"] is None for e in view["layout"]["rows"][0]["columns"][0]["elements"]
+    )
+    assert {k: v["available"] for k, v in view["actions"].items()} == dict.fromkeys(
+        "pfsb", False
+    )
     assert view["actions"]["p"] == {
         "kind": "process",
         "available": False,
@@ -350,7 +397,9 @@ async def test_press_runs_the_saved_action(
     for element in "pfsb":
         assert (await press(element, ula)).status_code == 403
     assert (await press("f", ula)).json()["error"]["code"] == "pilot.unavailable"
-    assert (await client.get(one, headers=olek)).json()["actions"]["f"]["available"] is True
+    assert (await client.get(one, headers=olek)).json()["actions"]["f"][
+        "available"
+    ] is True
 
 
 async def agent(
@@ -358,7 +407,9 @@ async def agent(
 ) -> dict[str, str]:
     """Przebieg agenta w rozmowie przewodnika, uruchomiony przez tę osobę: nagłówki z przepustką."""
     spec = agents.ResolvedAgentSpec(name="Przewodnik", builder=sorted(SCOPES))
-    builtins = [n for provide in container.runs.builtin_providers for n in provide(spec)]
+    builtins = [
+        n for provide in container.runs.builtin_providers for n in provide(spec)
+    ]
     async with container.db.sessionmaker() as s:
         principal = await identity.principal_for(s, await s.get(identity.User, user_id))
         made = await agents.create_agent(
@@ -451,9 +502,9 @@ async def test_agent_manages_pilots(
         await client.put(path, json={"user_ids": [who["ola"]["id"]]}, headers=szef)
 
     head = await agent(client, container, who["ola"]["id"])
-    assert [p["id"] for p in (await use(client, head, "targets", kind="process"))["items"]] == [
-        process
-    ]
+    assert [
+        p["id"] for p in (await use(client, head, "targets", kind="process"))["items"]
+    ] == [process]
     inputs = await use(client, head, "targets", kind="process", id=process)
     assert [f["key"] for f in inputs["inputs"]] == ["liczba"]
     tools = await use(client, head, "targets", kind="tool", id=server, q="light")
@@ -488,14 +539,18 @@ async def test_agent_manages_pilots(
     await client.put(share, json={"user_ids": [who["olek"]["id"]]}, headers=ola)
     other = await agent(client, container, who["olek"]["id"])
     seen = await use(client, other, "get", id=made["id"])
-    assert all(e["action"] is None for e in seen["layout"]["rows"][0]["columns"][0]["elements"])
+    assert all(
+        e["action"] is None for e in seen["layout"]["rows"][0]["columns"][0]["elements"]
+    )
     assert seen["actions"]["a"] == {
         "kind": "process",
         "available": False,
         "reason": "no_access",
     }
     for tool in ("save", "delete"):
-        assert "nie powstał w tej rozmowie" in await use(client, other, tool, id=made["id"])
+        assert "nie powstał w tej rozmowie" in await use(
+            client, other, tool, id=made["id"]
+        )
 
     # przebieg z obcymi danymi nie ustawia i nie zmienia przycisków z akcją
     foreign = await agent(client, container, who["ola"]["id"], taint="foreign")
@@ -507,7 +562,9 @@ async def test_agent_manages_pilots(
         layout=layout(button("a", "esc", action=fixed)),
     )
     assert "spoza firmy" in new, new
-    plain = await use(client, foreign, "create", name="Pusty", layout=layout(button("z", "space")))
+    plain = await use(
+        client, foreign, "create", name="Pusty", layout=layout(button("z", "space"))
+    )
     assert plain["buttons"] == 1, plain
     changed = {**fixed, "arguments": {"room": "sejf"}}
     for bad in (
@@ -533,7 +590,9 @@ async def test_agent_manages_pilots(
     async with container.db.sessionmaker() as s:
         actions = set(
             await s.scalars(
-                select(audit.AuditLog.action).where(audit.AuditLog.target_type == "addon:pilot")
+                select(audit.AuditLog.action).where(
+                    audit.AuditLog.target_type == "addon:pilot"
+                )
             )
         )
     assert actions == {
@@ -559,10 +618,16 @@ async def test_roles_decide_who_views_and_who_creates(
     await client.put(share, json={"user_ids": [who["olek"]["id"]]}, headers=ola)
 
     # wykonawca widzi udostępnionego pilota, ale niczego nie tworzy ani nie zmienia
-    assert [p["id"] for p in (await client.get(base, headers=olek)).json()["items"]] == [pilot["id"]]
-    assert (await client.post(base, json={"name": "Mój"}, headers=olek)).status_code == 403
+    assert [
+        p["id"] for p in (await client.get(base, headers=olek)).json()["items"]
+    ] == [pilot["id"]]
+    assert (
+        await client.post(base, json={"name": "Mój"}, headers=olek)
+    ).status_code == 403
     assert (await client.get("/api/x/pilot/agents", headers=olek)).status_code == 403
-    assert (await client.delete(f"{base}/{pilot['id']}", headers=olek)).status_code == 403
+    assert (
+        await client.delete(f"{base}/{pilot['id']}", headers=olek)
+    ).status_code == 403
     head = await agent(client, container, who["olek"]["id"])
     assert (await use(client, head, "list"))["total"] == 1
     assert "uprawnie" in (await use(client, head, "create", name="Mój")).lower()
@@ -573,3 +638,76 @@ async def test_roles_decide_who_views_and_who_creates(
         user.custom_permissions = True
         await s.commit()
     assert (await client.get(base, headers=olek)).status_code == 403
+
+
+async def test_app_client(
+    client: Any, container: Any, settings: Any, tmp_path: Path
+) -> None:
+    """Aplikacja (Desktop, PWA, telefon): token z ``pilots.use``, lista, układ, naciśnięcie i przebieg."""
+    helpers = pytest.importorskip("modules.external_api.tests.helpers")
+    settings.data_dir = str(tmp_path / "var")
+    container.runs.runtime = ClaudeCliRuntime([sys.executable, str(FAKE_CLI)])
+    assert (
+        await client.post("/api/addons/upload", content=PACKAGE.read_bytes())
+    ).status_code == 200
+    shown = await helpers.process(client, "Widoczny", [{"kind": "desktop"}])
+    hidden = await helpers.process(client, "Ukryty", [])
+    base = "/api/x/pilot/pilots"
+    pid = (await client.post(base, json={"name": "Salon"})).json()["id"]
+    act = lambda p: {
+        "type": "process",
+        "process_id": p,
+        "values": {"tekst": "x"},
+        "input": "",
+    }  # noqa: E731
+    remote = layout(
+        button("a", "arrow", value="up", action=None),
+        button("b", "letter", value="K"),
+        button("c", "enter"),
+    )
+    elements = remote["rows"][0]["columns"][0]["elements"]
+    elements[1]["action"], elements[2]["action"] = act(shown), act(hidden)
+    saved = await client.put(f"{base}/{pid}", json={"name": "Salon", "layout": remote})
+    assert saved.status_code == 200, saved.text
+
+    await helpers.enable(client)
+    scope = "processes.read runs.start runs.read pilots.use"
+    head = helpers.bearer(await helpers.login(client, scope=scope))
+    api = "/api/ext/v1/addons/pilot"
+    assert (await client.get("/api/ext/v1/me", headers=head)).json()["features"][
+        "pilot"
+    ] is True
+    listed = (await client.get(f"{api}/pilots?q=sal", headers=head)).json()
+    assert listed["total"] == 1 and listed["items"][0]["buttons"] == 3
+    one = (await client.get(f"{api}/pilots/{pid}", headers=head)).json()
+    a, b, c = one["rows"][0]["columns"][0]["elements"]
+    assert a["action"] is None and b["action"]["available"] is True
+    assert c["action"] == {
+        "kind": "process",
+        "available": False,
+        "reason": "not_in_app",
+    }
+    assert "process_id" not in json.dumps(one)
+
+    press = f"{api}/pilots/{pid}/press"
+    extra = {"element_id": "b", "seen": b["action"]["key"], "action": act(hidden)}
+    assert (await client.post(press, json=extra, headers=head)).status_code == 422
+    assert (
+        await client.post(press, json={"element_id": "b"}, headers=head)
+    ).status_code == 422
+    stale = {"element_id": "b", "seen": "stary"}
+    assert (await client.post(press, json=stale, headers=head)).status_code == 409
+    refused = await client.post(
+        press, json={"element_id": "c", "seen": "x"}, headers=head
+    )
+    assert refused.status_code == 403
+    done = await client.post(
+        press, json={"element_id": "b", "seen": b["action"]["key"]}, headers=head
+    )
+    assert done.status_code == 200 and done.json()["ok"], done.text
+    run_id = done.json()["run_id"]
+    seen = await client.get(f"{api}/activity/process/{run_id}", headers=head)
+    assert seen.status_code == 200 and seen.json()["id"] == run_id
+    assert (
+        await client.get(f"{api}/activity/agent/{run_id}", headers=head)
+    ).status_code == 404

@@ -43,6 +43,32 @@ Click a remote on the list. Only buttons with an action are active. Below the re
 what each button runs and what happened after each press: the steps of a process run live, or the MCP call with its
 arguments and result. A remote takes the colours of the theme selected in XBPM, and animations respect the reduced motion setting of the system.
 
+## Apps
+
+XBPM Desktop and its browser version show **Pilot** when the server has this add-on enabled and the person has the
+remotes permission. There you pick a remote and press its buttons; editing stays in the browser. From an app a button
+follows the same rules as the rest of the app: a process has to be available in that app ("Available in"), an agent
+needs "Available in the app" and the administrator's switches apply.
+
+The API for apps (OAuth token with the scope `pilots.use`):
+
+```
+GET  /api/ext/v1/me                                      features.pilot
+GET  /api/ext/v1/addons/pilot/pilots?q=&offset=&limit=   {items: [{id, name, owner_name, buttons, updated_at}], total}
+GET  /api/ext/v1/addons/pilot/pilots/{id}                {id, name, ..., rows: [{id, columns: [{id, elements: [
+                                                          {id, type, value?, label?, icon?, action}]}]}]}
+POST /api/ext/v1/addons/pilot/pilots/{id}/press          {element_id, seen}
+GET  /api/ext/v1/addons/pilot/activity/process/{run_id}  {id, name, status, finished, waiting_for_human, error,
+                                                          result, steps: [{id, title, kind, status, output, ...}]}
+GET  /api/ext/v1/addons/pilot/activity/agent/{run_id}    {id, status, finished, answer, error, tools: [name]}
+```
+
+`action` is `null` for a button without one, otherwise `{kind: "process" | "mcp" | "agent", available, reason,
+target?, details?, key?}`. `reason` (when not available): `no_access`, `no_permission`, `no_tool`, `not_ready`,
+`not_in_app`. Send `key` back as `seen`. The answer of a press is `{kind, target, ok, error?}` with `run_id` (process),
+`agent_run_id` (agent), or `arguments` and `result` (MCP tool). Status 409 `pilot.changed` means somebody changed the
+button: read the remote again.
+
 ## Agents
 
 XBPM agents whose skills give the Builder scope **pages** or **processes** (the XBPM architect among them) can manage

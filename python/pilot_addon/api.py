@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core.errors import DomainError, Forbidden, NotFound
 from pilot_addon.actions import DENIED, Actions
 from pilot_addon.agent import Pilots, agent_tools
+from pilot_addon.client import client_router
 from pilot_addon.layout import LayoutError, count_elements, elements, validate
 from pilot_addon.store import Store
 
@@ -124,9 +125,7 @@ def create_router(host: Any) -> APIRouter:
     session = Depends(host.db_session)
 
     @router.post("/pilots", status_code=201)
-    async def create(
-        body: NewPilot, actor: Any = Depends(author)
-    ) -> dict[str, Any]:
+    async def create(body: NewPilot, actor: Any = Depends(author)) -> dict[str, Any]:
         pilot = store.create(actor.user_id, actor.display_name, _name(body.name))
         return {**public(actor, pilot, layout=True), "actions": {}}
 
@@ -180,27 +179,7 @@ def create_router(host: Any) -> APIRouter:
         actor: Any = Depends(viewer),
         s: Any = session,
     ) -> dict[str, Any]:
-        pilot = found(actor, pilot_id)
-        element = next(
-            (e for e in elements(pilot["layout"]) if e["id"] == body.element_id), None
-        )
-        if element is None or not element["action"]:
-            raise _bad("Ten przycisk nie ma akcji.")
-        actions = Actions(host, s, actor)
-        info = await actions.describe(element["action"])
-        if not info["available"]:
-            raise DomainError(
-                "pilot.unavailable",
-                "Ten przycisk nie jest dla Ciebie dostępny. Potrzebujesz dostępu do tego, co uruchamia.",
-                status_code=403,
-            )
-        if body.seen and body.seen != info["key"]:
-            raise DomainError(
-                "pilot.changed",
-                "Ten przycisk ktoś właśnie zmienił. Sprawdź, co teraz uruchamia, i naciśnij ponownie.",
-                status_code=409,
-            )
-        return await actions.run(element["action"], f"Pilot: {pilot['name']}")
+        return await press_stored(s, actor, pilot_id, body.element_id, body.seen)
 
     # -------------------------------------------------------- wybór akcji w edytorze
 
@@ -299,6 +278,43 @@ def create_router(host: Any) -> APIRouter:
         }
     }
     # -------------------------------------------------------- narzędzia agentów (XBPM, A21)
+
+    async def press_stored(
+        s: Any, actor: Any, pilot_id: str, element_id: str, seen: str
+    ) -> dict[str, Any]:
+        """Naciśnięcie: akcja wyłącznie z zapisanego pilota, z prawami naciskającego."""
+        pilot = found(actor, pilot_id)
+        element = next(
+            (e for e in elements(pilot["layout"]) if e["id"] == element_id), None
+        )
+        if element is None or not element["action"]:
+            raise _bad("Ten przycisk nie ma akcji.")
+        actions = Actions(host, s, actor)
+        info = await actions.describe(element["action"])
+        if info["reason"] == "not_in_app":
+            raise DomainError(
+                "pilot.not_in_app",
+                "To, co uruchamia ten przycisk, nie jest dostępne w tej aplikacji.",
+                status_code=403,
+            )
+        if not info["available"]:
+            raise DomainError(
+                "pilot.unavailable",
+                "Ten przycisk nie jest dla Ciebie dostępny. Potrzebujesz dostępu do tego, co uruchamia.",
+                status_code=403,
+            )
+        if seen and seen != info["key"]:
+            raise DomainError(
+                "pilot.changed",
+                "Ten przycisk ktoś właśnie zmienił. Sprawdź, co teraz uruchamia, i naciśnij ponownie.",
+                status_code=409,
+            )
+        return await actions.run(element["action"], f"Pilot: {pilot['name']}")
+
+    if hasattr(host, "client_actor"):  # XBPM z trasami dla aplikacji
+        router.client_api = client_router(  # type: ignore[attr-defined]
+            host, store, visible, found, press_stored
+        )
 
     pilots = Pilots(store, public, opened, visible, found, owned, checked, _name)
     router.agent_tools = agent_tools(host, pilots)  # type: ignore[attr-defined]

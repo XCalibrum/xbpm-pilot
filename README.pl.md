@@ -45,6 +45,32 @@ przycisk i co stało się po naciśnięciu: kroki procesu na żywo, przebieg age
 Pilot ma kolory motywu wybranego w XBPM, a animacje szanują systemowe ograniczenie
 ruchu.
 
+## Aplikacje
+
+XBPM Desktop i jego wersja w przeglądarce pokazują **Pilota**, gdy na serwerze jest włączony ten dodatek, a osoba ma
+uprawnienie do pilotów. Wybierasz pilota i naciskasz przyciski. Układanie zostaje w przeglądarce XBPM. Z aplikacji
+przycisk podlega tym samym regułom co reszta aplikacji: proces musi być dostępny w tej aplikacji („Dostępny w”), agent
+musi mieć „Dostępny w aplikacji”, a przełączniki administratora obowiązują.
+
+API dla aplikacji (token OAuth z zakresem `pilots.use`):
+
+```
+GET  /api/ext/v1/me                                      features.pilot
+GET  /api/ext/v1/addons/pilot/pilots?q=&offset=&limit=   {items: [{id, name, owner_name, buttons, updated_at}], total}
+GET  /api/ext/v1/addons/pilot/pilots/{id}                {id, name, ..., rows: [{id, columns: [{id, elements: [
+                                                          {id, type, value?, label?, icon?, action}]}]}]}
+POST /api/ext/v1/addons/pilot/pilots/{id}/press          {element_id, seen}
+GET  /api/ext/v1/addons/pilot/activity/process/{run_id}  {id, name, status, finished, waiting_for_human, error,
+                                                          result, steps: [{id, title, kind, status, output, ...}]}
+GET  /api/ext/v1/addons/pilot/activity/agent/{run_id}    {id, status, finished, answer, error, tools: [name]}
+```
+
+`action` is `null` for a button without one, otherwise `{kind: "process" | "mcp" | "agent", available, reason,
+target?, details?, key?}`. `reason` (when not available): `no_access`, `no_permission`, `no_tool`, `not_ready`,
+`not_in_app`. Send `key` back as `seen`. The answer of a press is `{kind, target, ok, error?}` with `run_id` (process),
+`agent_run_id` (agent), or `arguments` and `result` (MCP tool). Status 409 `pilot.changed` means somebody changed the
+button: read the remote again.
+
 ## Agenci
 
 Agenci XBPM, których skille dają zakres Budowniczego **strony** albo **procesy** (w tym architekt XBPM), mogą zarządzać

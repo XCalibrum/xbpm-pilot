@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.1
+- Fixed: the list of remotes and the new remote page failed with "La is not a function".
+
 ## 0.3.0
 - Every element can have a description (element settings). Shown as a hint and in the list of what the buttons do.
 - A remote can be shared with AI agents ("Share with agents" on the remote, needs the right to manage MCP servers). It

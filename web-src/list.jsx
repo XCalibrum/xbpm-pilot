@@ -21,7 +21,7 @@ export function PilotList() {
   const [size, setSize] = ui.usePageSize();
   const [sort, setSort] = ui.useListSort(HOME, SORTS, { key: "name", dir: "asc" });
   const saved = ui.useSavedViews(HOME);
-  const { user, allows } = useCurrentUser();
+  const { user, can } = useCurrentUser();
   const me = user?.id;
 
   const load = useCallback(async () => {
@@ -74,7 +74,7 @@ export function PilotList() {
     <Page
       title="Pilot"
       actions={
-        allows("remote.manage") && (
+        can("remote.manage") && (
           <LinkButton to={`${HOME}/new/pilot`} variant="primary">
             <Plus size={14} aria-hidden />
             {t("new")}
@@ -161,7 +161,7 @@ export function CreatePage() {
   const t = useTexts();
   const navigate = useNavigate();
   const { FormPage, InputField, ProgressIndicator } = ui;
-  const { allows } = useCurrentUser();
+  const { can } = useCurrentUser();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState([]);
@@ -176,7 +176,7 @@ export function CreatePage() {
       setBusy(false);
     }
   };
-  if (!allows("remote.manage")) return <Navigate to={HOME} replace />;
+  if (!can("remote.manage")) return <Navigate to={HOME} replace />;
   return (
     <FormPage title={t("new")} crumbs={[{ label: "Pilot", to: HOME }]} cancelTo={HOME} submitLabel={t("create")} busy={busy} errors={errors} onSubmit={create}>
       <InputField label={t("name")} value={name} onChange={setName} required maxLength={80} />

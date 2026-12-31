@@ -586,7 +586,9 @@ async def test_agent_manages_pilots(
     assert kept["layout"] == layout(button("a", "esc", action=fixed))
 
     # usuwa tylko to, co powstało w tej rozmowie, a wszystko zostaje w audycie
-    assert (await use(client, foreign, "delete", id=plain["id"]))["deleted"] is True
+    # po obcej treści XBPM nie usuwa: zostawia prośbę człowiekowi na /runs/foreign
+    assert "/runs/foreign" in await use(client, foreign, "delete", id=plain["id"])
+    assert (await client.get(f"/api/x/pilot/pilots/{plain['id']}", headers=ola)).status_code == 200
     async with container.db.sessionmaker() as s:
         actions = set(
             await s.scalars(
@@ -598,7 +600,6 @@ async def test_agent_manages_pilots(
     assert actions == {
         "builder.pilot.create",
         "builder.pilot.update",
-        "builder.pilot.delete",
     }
 
 

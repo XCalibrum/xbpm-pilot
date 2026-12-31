@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.2
 - The chat on the screen (XBPM with screen assistant hooks) can use the list of remotes (search, filters, sorting, pages) and the new remote form. Older XBPM works as before.
 
 ## 0.3.1

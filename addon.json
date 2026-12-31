@@ -1,7 +1,7 @@
 {
   "id": "pilot",
   "name": "Pilot",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "api_version": 1,
   "module": "pilot_addon",
   "description": {

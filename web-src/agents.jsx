@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Udostępnienie pilota agentom jako serwer MCP (tylko właściciel i administrator): stan, użycie i cofnięcie. */
-import { api, humanMessage, ui } from "@xbpm/sdk";
+import { api, humanMessage, ui, useCurrentUser } from "@xbpm/sdk";
 import { Bot, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTexts } from "./texts";
@@ -12,6 +12,7 @@ export function AgentsCard({ pilotId }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [stopping, setStopping] = useState(false);
+  const { can } = useCurrentUser();
   const url = `/x/pilot/pilots/${pilotId}/agents`;
   const load = useCallback(() => api(url).then(setState, (e) => setError(humanMessage(e))), [url]);
   useEffect(() => {
@@ -50,20 +51,26 @@ export function AgentsCard({ pilotId }) {
             <div className="flex flex-wrap gap-2">
               {state.shared ? (
                 <>
-                  <LinkButton to={`/config/mcp/${state.server_id}`}>
-                    <Bot size={14} aria-hidden />
-                    {t("agents_server")}
-                  </LinkButton>
-                  <Button variant="ghost" onClick={() => setStopping(true)}>
-                    <Undo2 size={14} aria-hidden />
-                    {t("agents_stop")}
-                  </Button>
+                  {can("mcp.view") && (
+                    <LinkButton to={`/config/mcp/${state.server_id}`}>
+                      <Bot size={14} aria-hidden />
+                      {t("agents_server")}
+                    </LinkButton>
+                  )}
+                  {state.allowed && (
+                    <Button variant="ghost" onClick={() => setStopping(true)}>
+                      <Undo2 size={14} aria-hidden />
+                      {t("agents_stop")}
+                    </Button>
+                  )}
                 </>
               ) : (
-                <Button variant="primary" busy={busy} disabled={!state.allowed} onClick={() => change(() => api(url, { method: "POST" }))}>
+                state.allowed && (
+                <Button variant="primary" busy={busy} onClick={() => change(() => api(url, { method: "POST" }))}>
                   <Bot size={14} aria-hidden />
                   {t("agents_share")}
                 </Button>
+                )
               )}
             </div>
           </div>
@@ -80,7 +87,7 @@ export function AgentsCard({ pilotId }) {
             kind: t(`used.${item.kind}`),
             to: item.to,
             // agent ma serwer przez skill, więc odpina się go od skilla
-            ...(item.type === "skills"
+            ...(item.type === "skills" && can("skill.manage")
               ? {
                   onRemove: () => void change(() => api(`/skills/${item.id}/links/mcp_servers/${state.server_id}`, { method: "DELETE" })),
                   removeLabel: t("detach", { name: item.name }),

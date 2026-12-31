@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3 (2026-12-31)
+
+- Przycisków udostępniania pilota agentom i odpinania od skilli nie widzi ktoś, kto nie ma do nich uprawnienia.
+
 ## 0.3.2
 - The chat on the screen (XBPM with screen assistant hooks) can use the list of remotes (search, filters, sorting, pages) and the new remote form. Older XBPM works as before.
 

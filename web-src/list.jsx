@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Lista pilotów jak inne listy XBPM: kafelki albo tabela, szukanie, litery, strony i własne widoki. */
-import { api, ApiError, humanMessage, t as host, ui, useCurrentUser } from "@xbpm/sdk";
+import { api, ApiError, assistant, humanMessage, t as host, ui, useCurrentUser } from "@xbpm/sdk";
 import { Gamepad2, Plus, SearchX } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useTexts } from "./texts";
 
 export const HOME = "/addons/pilot";
+// czat na ekranie (nowszy XBPM): bez niego agent zna tylko adres i tytuł
+const useList = assistant?.useAssistantList ?? (() => {});
+const useForm = assistant?.useAssistantForm ?? (() => {});
 const DEFAULT = { query: "", letter: "", scope: "all" };
 const SORTS = ["name", "updated"];
 
@@ -69,6 +72,21 @@ export function PilotList() {
     ...(filter.scope !== "all" ? [host(`visibility.scope.${filter.scope}`)] : []),
     ...(sort.key !== "name" || sort.dir !== "asc" ? [host(sort.key === "updated" ? "sort.updated" : "sort.name")] : []),
   ];
+
+  useList({
+    params: [
+      assistant?.searchParam(host, filter.query, (query) => change({ query })),
+      assistant?.letterParam(host, filter.letter, letters, (letter) => change({ letter })),
+      { key: "scope", label: host("visibility.scope"), value: filter.scope, set: (scope) => change({ scope }), options: ["all", "mine", "public"].map((v) => ({ value: v, label: host(`visibility.scope.${v}`) })) },
+      { key: "sort", label: host("sort.label"), value: sort.key, set: (k) => k !== sort.key && pickSort(k), options: SORTS.map((v) => ({ value: v, label: host(`sort.${v}`) })) },
+      ...(assistant?.pageParams(host, here, setPage, size, (s) => (setSize(s), setPage(1)), ui.PAGE_SIZES ?? [size]) ?? []),
+    ],
+    total: sorted.length,
+    items: shown.map((p) => ({ id: p.id, name: p.name })),
+    open: `${HOME}/{id}`,
+    ready: !!items,
+    refresh: () => void load(),
+  });
 
   return (
     <Page
@@ -176,6 +194,7 @@ export function CreatePage() {
       setBusy(false);
     }
   };
+  useForm({ fields: [assistant?.textField("name", t("name"), name, setName, { required: true })] });
   if (!can("remote.manage")) return <Navigate to={HOME} replace />;
   return (
     <FormPage title={t("new")} crumbs={[{ label: "Pilot", to: HOME }]} cancelTo={HOME} submitLabel={t("create")} busy={busy} errors={errors} onSubmit={create}>
